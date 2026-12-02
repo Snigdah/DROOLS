@@ -8,6 +8,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 /**
  * Single entry point that wires the rule engine into any consuming microservice.
  *
@@ -44,5 +47,14 @@ public class RuleEngineAutoConfiguration {
     @Bean
     public GlobalContext globalContext() {
         return new GlobalContext();
+    }
+
+    /**
+     * Runs the lookup methods of one request in parallel: one virtual thread per lookup, so each
+     * {@code @Transactional} lookup gets its own transaction. Owned by the library, shut down with the context.
+     */
+    @Bean(name = "ruleEngineLookupExecutor", destroyMethod = "shutdown")
+    public ExecutorService ruleEngineLookupExecutor() {
+        return Executors.newVirtualThreadPerTaskExecutor();
     }
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams, useLocation } from 'react-router-dom'
 import type { RuleView } from './api/ruleEngineApi'
-import { api } from './api/ruleEngineApi'
+import { api, isApprovalSubmission } from './api/ruleEngineApi'
 import { buildFlowMetas, prettyFlow } from './data/catalog'
 import type { FlowMeta, GroupMeta } from './data/catalog'
 import Sidebar from './components/Sidebar'
@@ -22,6 +22,10 @@ interface Data {
   flash: (m: string) => void
 }
 
+/** Approval on (sentinel profile): the backend answers 202 + ApprovalSubmission and changes nothing yet. */
+const outcome = (res: unknown, done: string): string =>
+  isApprovalSubmission(res) ? `Sent for approval (set #${res.setId}) — ${done.toLowerCase()} after a checker approves` : done
+
 const findFlow = (flows: FlowMeta[], code?: string) =>
   code ? flows.find(f => f.flowCode === decodeURIComponent(code)) : undefined
 const findGroup = (flow: FlowMeta | undefined, groupId?: string): GroupMeta | undefined =>
@@ -39,7 +43,7 @@ function BuilderPage({ d }: { d: Data }) {
     <RuleBuilder
       flows={d.flows} editing={editing}
       onBack={() => navigate(backTo)} onCancel={() => navigate(backTo)}
-      onSaved={async (name) => { await d.reload(); d.flash(`"${name}" saved`); navigate(backTo) }}
+      onSaved={async (msg) => { await d.reload(); d.flash(msg); navigate(backTo) }}
     />
   )
 }
@@ -51,15 +55,15 @@ function FlowDetailPage({ d }: { d: Data }) {
   if (!flow) return <Navigate to="/flows" replace />
   return (
     <FlowDetail
-      flow={flow} rules={d.rules}
+      flow={flow} rules={d.rules} flash={d.flash}
       onBack={() => navigate('/flows')}
       onOpenGroup={(g) => navigate(`/flows/${encodeURIComponent(flow.flowCode)}/g/${g.id}`)}
       onAddGroup={async (code, shared) => {
-        if (shared) await api.addSharedGroup(code); else await api.addGroup(flow.flowCode, code)
-        await d.reload(); d.flash(`Group "${code}" added`)
+        const res = shared ? await api.addSharedGroup(code) : await api.addGroup(flow.flowCode, code)
+        await d.reload(); d.flash(outcome(res, `Group "${code}" added`))
       }}
-      onDeleteGroup={async (g) => { await api.deleteGroup(g.id, true); await d.reload(); d.flash(`Group "${g.code}" deleted`) }}
-      onToggleGroup={async (g) => { await api.setGroupActive(g.id, !g.active); await d.reload(); d.flash(`Group "${g.code}" ${g.active ? 'disabled' : 'enabled'}`) }}
+      onDeleteGroup={async (g) => { const res = await api.deleteGroup(g.id, true); await d.reload(); d.flash(outcome(res, `Group "${g.code}" deleted`)) }}
+      onToggleGroup={async (g) => { const res = await api.setGroupActive(g.id, !g.active); await d.reload(); d.flash(outcome(res, `Group "${g.code}" ${g.active ? 'disabled' : 'enabled'}`)) }}
       onToggleFlow={async () => { await api.setFlowActive(flow.flowCode, !flow.active); await d.reload(); d.flash(`Flow ${flow.active ? 'disabled' : 'enabled'}`) }}
       onDeleteFlow={async () => { await api.deleteFlow(flow.flowCode, true); await d.reload(); d.flash(`Flow "${flow.flowCode}" deleted`); navigate('/flows') }}
     />
@@ -79,8 +83,8 @@ function GroupDetailPage({ d }: { d: Data }) {
       onBack={() => navigate(`/flows/${encodeURIComponent(flow.flowCode)}`)}
       onEditRule={(r) => navigate(`/rules/${r.id}/edit`, { state: { from: base } })}
       onAddRule={() => navigate(`${base}/new`)}
-      onDeleteRule={async (r) => { await api.deleteRule(r.id); await d.reload(); d.flash(`"${r.ruleName}" deleted`) }}
-      onToggleRule={async (r) => { await api.setRuleActive(r.id, !r.active); await d.reload(); d.flash(`"${r.ruleName}" ${r.active ? 'disabled' : 'enabled'}`) }}
+      onDeleteRule={async (r) => { const res = await api.deleteRule(r.id); await d.reload(); d.flash(outcome(res, `"${r.ruleName}" deleted`)) }}
+      onToggleRule={async (r) => { const res = await api.setRuleActive(r.id, !r.active); await d.reload(); d.flash(outcome(res, `"${r.ruleName}" ${r.active ? 'disabled' : 'enabled'}`)) }}
     />
   )
 }
@@ -96,7 +100,7 @@ function NewRuleInGroupPage({ d }: { d: Data }) {
     <RuleBuilder
       flows={d.flows} editing={null} presetFlow={flow.flowCode} presetGroup={group.code}
       onBack={() => navigate(back)} onCancel={() => navigate(back)}
-      onSaved={async (name) => { await d.reload(); d.flash(`"${name}" saved`); navigate(back) }}
+      onSaved={async (msg) => { await d.reload(); d.flash(msg); navigate(back) }}
     />
   )
 }
@@ -161,7 +165,7 @@ function Shell({ d }: { d: Data }) {
               <div className="state-title">Can't reach the rule engine</div>
               <div className="state-sub">
                 The API at <span className="code-inline">localhost:8080</span> didn't respond. Start the
-                POC 1 DRL backend (and PostgreSQL), then retry.
+                POC 1 DRL backend (rule-engine 4.2.0), then retry.
                 <br /><span style={{ color: 'var(--text-3)' }}>{d.error}</span>
               </div>
               <button className="btn btn-primary" onClick={() => void d.reload()} style={{ margin: '0 auto' }}>Retry</button>
@@ -175,8 +179,8 @@ function Shell({ d }: { d: Data }) {
                 rules={d.rules} flows={d.flows}
                 onNew={() => navigate('/rules/new')}
                 onEdit={(r) => navigate(`/rules/${r.id}/edit`)}
-                onDelete={async (r) => { await api.deleteRule(r.id); await d.reload(); d.flash(`"${r.ruleName}" deleted`) }}
-                onToggle={async (r) => { await api.setRuleActive(r.id, !r.active); await d.reload(); d.flash(`"${r.ruleName}" ${r.active ? 'disabled' : 'enabled'}`) }}
+                onDelete={async (r) => { const res = await api.deleteRule(r.id); await d.reload(); d.flash(outcome(res, `"${r.ruleName}" deleted`)) }}
+                onToggle={async (r) => { const res = await api.setRuleActive(r.id, !r.active); await d.reload(); d.flash(outcome(res, `"${r.ruleName}" ${r.active ? 'disabled' : 'enabled'}`)) }}
               />
             } />
             <Route path="/rules/new" element={<BuilderPage d={d} />} />
@@ -185,7 +189,7 @@ function Shell({ d }: { d: Data }) {
             <Route path="/flows/:flowCode" element={<FlowDetailPage d={d} />} />
             <Route path="/flows/:flowCode/g/:groupId" element={<GroupDetailPage d={d} />} />
             <Route path="/flows/:flowCode/g/:groupId/new" element={<NewRuleInGroupPage d={d} />} />
-            <Route path="/test" element={<TestConsole />} />
+            <Route path="/test" element={<TestConsole rules={d.rules} />} />
             <Route path="*" element={<Navigate to="/rules" replace />} />
           </Routes>
         )}
@@ -219,7 +223,7 @@ export default function App() {
   useEffect(() => { void load() }, [load])
 
   const flash = useCallback((msg: string) => {
-    setToast(msg); setTimeout(() => setToast(null), 2600)
+    setToast(msg); setTimeout(() => setToast(null), msg.startsWith('Sent for approval') ? 5200 : 2600)
   }, [])
 
   const d: Data = { flows, rules, loading, error, reload: load, flash }

@@ -23,12 +23,18 @@ spring:
         format_sql: true
 
 
-# Rule-engine library (com.leads:rule-engine 3.0.2)
+# Rule-engine library (com.leads:rule-engine 4.2.0)
+#   The context is built by the library from RULE_FLOW_LOOKUP + RULE_FLOW_LOOKUP_PARAM (methods and their
+#   parameters) and RULE_FLOW_PROVIDED (values the service passes).
 rule-engine:
-  required-data:
-    enabled: true          # demand-driven loading: needs("root") may answer false (default false)
-    shadow: false          # true = only log what would be skipped, still load everything
-    trust-drl-hints: true  # read "// @requires:" in hand-written DRL rules
+  lookups:
+    skip-unused: true      # do not call lookups whose key no active rule reads (default true)
+
+# POC values read by FxRateLookupService.fxRates() - the no-argument lookup (context key fxRates)
+poc:
+  fx:
+    usd-bdt-rate: 120.00
+    usd-cap-per-txn: 1000  # rule "Block USD above per-transaction cap" compares transaction.amount with this
 
 management:
   endpoints:

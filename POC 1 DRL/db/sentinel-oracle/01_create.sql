@@ -1,5 +1,7 @@
 -- =============================================================================
---  Rule Engine approval POC - DUMMY objects in the SENTINEL schema (Oracle)
+--  Rule Engine POC (rule-engine 4.2.0) - DUMMY objects in the SENTINEL schema (Oracle)
+--  Fresh install: 01_create.sql -> 02_seed.sql -> 05_seed_rules.sql (see README.md).
+--  An existing 4.1 install runs 07_upgrade_to_4_2_0.sql + 08_seed_4_2_0_additions.sql instead.
 -- =============================================================================
 --  Creates ONLY new objects. It does NOT alter any Sentinel or TREG_* approval table.
 --  Every object created here is listed in README.md and removed by 99_drop.sql.
@@ -17,8 +19,8 @@ BEGIN
     SELECT COUNT(*) INTO v_count
       FROM user_objects
      WHERE object_name IN (
-           'RULE_FLOW', 'RULE_GROUP', 'RULE_DEFINITION', 'RULE_FIELD_CATALOG',
-           'RULE_FLOW_SEQ', 'RULE_GROUP_SEQ', 'RULE_DEFINITION_SEQ', 'RULE_FIELD_CATALOG_SEQ',
+           'RULE_FLOW', 'RULE_GROUP', 'RULE_DEFINITION', 'RULE_FIELD_CATALOG', 'RULE_FLOW_LOOKUP', 'RULE_FLOW_LOOKUP_PARAM', 'RULE_FLOW_PROVIDED',
+           'RULE_FLOW_SEQ', 'RULE_GROUP_SEQ', 'RULE_DEFINITION_SEQ', 'RULE_FIELD_CATALOG_SEQ', 'RULE_FLOW_LOOKUP_SEQ', 'RULE_FLOW_LOOKUP_PARAM_SEQ', 'RULE_FLOW_PROVIDED_SEQ',
            'RE_USER', 'RE_USER_LIMIT', 'RE_PRODUCT', 'RE_USER_BLOCK', 'RE_CUSTOMER', 'RE_ACCOUNT',
            'RE_USER_SEQ', 'RE_USER_LIMIT_SEQ', 'RE_PRODUCT_SEQ', 'RE_USER_BLOCK_SEQ',
            'RE_CUSTOMER_SEQ', 'RE_ACCOUNT_SEQ');
@@ -29,7 +31,7 @@ BEGIN
 END;
 /
 
--- ---- Rule engine tables (same as the library's schema-oracle.sql) -----------
+-- ---- Rule engine tables (same as the library 4.2.0 schema-oracle.sql) -----
 --  RULE_GROUP and RULE_DEFINITION carry the 4 changeboard approval columns that
 --  ApprovalBaseEntity maps: RECORD_USER_ID, RECORD_DT, ACTION_TYPE, APPROVE_FLAG.
 
@@ -37,7 +39,7 @@ CREATE TABLE RULE_FLOW (
     ID            NUMBER(19)    NOT NULL,
     FLOW_CODE     VARCHAR2(255) NOT NULL,
     REQUEST_CLASS VARCHAR2(500),
-    FACT_TYPE     VARCHAR2(500) NOT NULL,
+    FACT_TYPE     VARCHAR2(500),             -- not read by rule-engine 4.0.0; leave NULL
     LABEL         VARCHAR2(255),
     ACTIVE        NUMBER(1)     DEFAULT 1 NOT NULL,
     CONSTRAINT PK_RULE_FLOW PRIMARY KEY (ID),
@@ -106,6 +108,52 @@ CREATE TABLE RULE_FIELD_CATALOG (
 );
 CREATE SEQUENCE RULE_FIELD_CATALOG_SEQ START WITH 1 INCREMENT BY 1 NOCACHE;
 CREATE INDEX IX_RULE_FIELD_FLOW ON RULE_FIELD_CATALOG (FLOW_ID);
+
+-- ---- RULE_FLOW_LOOKUP (rule-engine 4.0): methods the library calls -----------
+--  One row = one context key: SERVICE_CLASS.METHOD_NAME(...) - its parameters are in RULE_FLOW_LOOKUP_PARAM.
+CREATE TABLE RULE_FLOW_LOOKUP (
+    ID            NUMBER(19)    NOT NULL,
+    FLOW_ID       NUMBER(19)    NOT NULL,
+    SERVICE_CLASS VARCHAR2(500) NOT NULL,
+    METHOD_NAME   VARCHAR2(200) NOT NULL,
+    TARGET_NAME   VARCHAR2(100) NOT NULL,
+    CONSTRAINT PK_RULE_FLOW_LOOKUP PRIMARY KEY (ID),
+    CONSTRAINT FK_RULE_FLOW_LOOKUP_FLOW FOREIGN KEY (FLOW_ID) REFERENCES RULE_FLOW (ID),
+    CONSTRAINT UK_RULE_FLOW_LOOKUP_TARGET UNIQUE (FLOW_ID, TARGET_NAME)
+);
+CREATE SEQUENCE RULE_FLOW_LOOKUP_SEQ START WITH 1 INCREMENT BY 1 NOCACHE;
+CREATE INDEX IX_RULE_FLOW_LOOKUP_FLOW ON RULE_FLOW_LOOKUP (FLOW_ID);
+
+-- ---- RULE_FLOW_LOOKUP_PARAM (rule-engine 4.2): the parameters of each lookup method ---
+--  One row = one parameter, PARAM_POSITION 1..n in declaration order. No rows = no-argument method.
+--  SOURCE_PROPERTY NULL = DTO mode (new PARAM_TYPE, same-named request properties copied);
+--  SOURCE_PROPERTY set  = value mode (that request property is passed as it is).
+CREATE TABLE RULE_FLOW_LOOKUP_PARAM (
+    ID              NUMBER(19)    NOT NULL,
+    LOOKUP_ID       NUMBER(19)    NOT NULL,
+    PARAM_POSITION  NUMBER(3)     NOT NULL,
+    PARAM_TYPE      VARCHAR2(500) NOT NULL,
+    SOURCE_PROPERTY VARCHAR2(100),
+    CONSTRAINT PK_RULE_FLOW_LOOKUP_PARAM PRIMARY KEY (ID),
+    CONSTRAINT FK_RULE_FLOW_LOOKUP_PARAM FOREIGN KEY (LOOKUP_ID) REFERENCES RULE_FLOW_LOOKUP (ID) ON DELETE CASCADE,
+    CONSTRAINT UK_RULE_FLOW_LOOKUP_PARAM_POS UNIQUE (LOOKUP_ID, PARAM_POSITION),
+    CONSTRAINT CK_RULE_FLOW_LOOKUP_PARAM_POS CHECK (PARAM_POSITION >= 1)
+);
+CREATE SEQUENCE RULE_FLOW_LOOKUP_PARAM_SEQ START WITH 1 INCREMENT BY 1 NOCACHE;
+
+-- ---- RULE_FLOW_PROVIDED (rule-engine 4.1): values the caller passes -----------
+--  One row = one context key the service passes in execute(request, Map) - no method.
+CREATE TABLE RULE_FLOW_PROVIDED (
+    ID            NUMBER(19)    NOT NULL,
+    FLOW_ID       NUMBER(19)    NOT NULL,
+    TARGET_NAME   VARCHAR2(100) NOT NULL,
+    PROVIDED_TYPE VARCHAR2(500) NOT NULL,
+    CONSTRAINT PK_RULE_FLOW_PROVIDED PRIMARY KEY (ID),
+    CONSTRAINT FK_RULE_FLOW_PROVIDED_FLOW FOREIGN KEY (FLOW_ID) REFERENCES RULE_FLOW (ID),
+    CONSTRAINT UK_RULE_FLOW_PROVIDED_TARGET UNIQUE (FLOW_ID, TARGET_NAME)
+);
+CREATE SEQUENCE RULE_FLOW_PROVIDED_SEQ START WITH 1 INCREMENT BY 1 NOCACHE;
+CREATE INDEX IX_RULE_FLOW_PROVIDED_FLOW ON RULE_FLOW_PROVIDED (FLOW_ID);
 
 -- ---- POC business tables (context lookups used by the test console) --------
 

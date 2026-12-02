@@ -10,6 +10,7 @@ import leads.ruleengine.core.dto.RuleDefinitionRequest;
 import leads.ruleengine.core.dto.RulePreviewResponse;
 import leads.ruleengine.core.dto.RuleView;
 import leads.ruleengine.core.exception.RuleCompilationException;
+import leads.ruleengine.core.lookup.LookupRegistry;
 import leads.ruleengine.core.model.RuleDefinition;
 import leads.ruleengine.core.model.RuleFieldCatalog;
 import leads.ruleengine.core.model.RuleFlow;
@@ -33,7 +34,7 @@ import java.util.Optional;
  * deactivate, list, preview.
  *
  * <p><b>A rule lives in a group ROW.</b> A BUILDER rule's DRL is generated with context resolved
- * from that group: the fact type from the group's flow, the agenda-group from the group's code,
+ * from that group: the key types from the lookup registry of the group's flow, the agenda-group from the group's code,
  * and a unique-name qualifier ({@code FLOW.GROUP}) so two groups may hold the same display name.
  * Builder rules therefore need a flow group; the shared COMMON group takes hand-written DRL only.</p>
  *
@@ -59,6 +60,7 @@ public class RuleAdminService {
     private final RuleBaseProvider ruleBaseProvider;
     private final RuleDrlGenerator drlGenerator;
     private final RequiredDataResolver requiredDataResolver;
+    private final LookupRegistry lookupRegistry;
     private final ObjectProvider<ChangeApprovalSubmitter> approvals;
 
     public RuleAdminService(RuleDefinitionRepository ruleRepository,
@@ -68,6 +70,7 @@ public class RuleAdminService {
                             RuleBaseProvider ruleBaseProvider,
                             RuleDrlGenerator drlGenerator,
                             RequiredDataResolver requiredDataResolver,
+                            LookupRegistry lookupRegistry,
                             ObjectProvider<ChangeApprovalSubmitter> approvals) {
         this.ruleRepository = ruleRepository;
         this.groupRepository = groupRepository;
@@ -76,6 +79,7 @@ public class RuleAdminService {
         this.ruleBaseProvider = ruleBaseProvider;
         this.drlGenerator = drlGenerator;
         this.requiredDataResolver = requiredDataResolver;
+        this.lookupRegistry = lookupRegistry;
         this.approvals = approvals;
     }
 
@@ -126,6 +130,10 @@ public class RuleAdminService {
     public RuleView setActive(Long id, boolean active) {
         RuleDefinition rule = ruleRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("No rule with id " + id + "."));
+        if (active) {
+            refreshBuilderDrl(rule);    // DRL_TEXT may be stale (lookups changed while the rule was off)
+            ruleBaseProvider.validate(candidateActiveSet(rule));
+        }
         rule.setActive(active);
         rule.setStatus(active ? "ACTIVE" : "INACTIVE");
         rule.setUpdatedAt(LocalDateTime.now());
@@ -201,6 +209,7 @@ public class RuleAdminService {
         candidate.setStatus(active ? "ACTIVE" : "INACTIVE");
         candidate.setUpdatedAt(LocalDateTime.now());
         if (active) {
+            refreshBuilderDrl(candidate);
             ruleBaseProvider.validate(candidateActiveSet(candidate));
         }
         return submitter.submit(candidate, ActionType.UPDATE, "RULE", id,
@@ -308,11 +317,11 @@ public class RuleAdminService {
     public RulePreviewResponse preview(BuilderRuleSpec spec) {
         String drl;
         try {
-            String factType = resolveFactType(spec.flow);
-            String qualifier = (spec.flow == null ? "PREVIEW" : spec.flow)
-                    + "." + (isBlank(spec.agendaGroup) ? "PREVIEW" : spec.agendaGroup);
+            RuleFlow flow = resolveFlow(spec.flow);
+            String qualifier = flow.getFlowCode() + "." + (isBlank(spec.agendaGroup) ? "PREVIEW" : spec.agendaGroup);
             String agendaGroup = isBlank(spec.agendaGroup) ? "PREVIEW" : spec.agendaGroup;
-            drl = drlGenerator.generate(spec, factType, agendaGroup, qualifier);
+            drl = drlGenerator.generate(spec, flow.getId(), flow.getFlowCode(),
+                    lookupRegistry.typesFor(flow.getId()), agendaGroup, qualifier);
         } catch (RuntimeException e) {
             return new RulePreviewResponse(null, false, e.getMessage());
         }
@@ -348,12 +357,15 @@ public class RuleAdminService {
             if (isBlank(request.sourceJson())) {
                 throw new IllegalArgumentException("sourceJson is required when sourceType is BUILDER.");
             }
-            String factType = group.getFlow().getFactType();
+            RuleFlow flow = group.getFlow();
             String agendaGroup = group.getGroupCode();
-            String qualifier = group.getFlow().getFlowCode() + "." + group.getGroupCode();
+            String qualifier = flow.getFlowCode() + "." + group.getGroupCode();
             entity.setSourceJson(request.sourceJson());
-            entity.setDrlText(drlGenerator.fromJson(request.sourceJson(), factType, agendaGroup, qualifier));
+            entity.setDrlText(drlGenerator.fromJson(request.sourceJson(), flow.getId(), flow.getFlowCode(),
+                    lookupRegistry.typesFor(flow.getId()), agendaGroup, qualifier));
         } else {
+            // hand-written DRL is out of scope in 4.0.0: it is stored and compiled, but matches a context class
+            // that is never inserted, so it never fires (logged at startup)
             if (isBlank(request.drl())) {
                 throw new IllegalArgumentException("drl is required when sourceType is DRL.");
             }
@@ -368,6 +380,24 @@ public class RuleAdminService {
         entity.setUpdatedAt(LocalDateTime.now());
     }
 
+    /**
+     * Regenerate a builder rule's DRL from its SOURCE_JSON against the current lookup registry. Used when a rule
+     * is switched on: while it was off, a lookup row may have been deleted or now returns another type, and the
+     * stored DRL would then never match or fail with a ClassCastException. Throws RuleCompilationException
+     * when the rule reads a root the flow no longer has.
+     */
+    private void refreshBuilderDrl(RuleDefinition rule) {
+        RuleGroup group = rule.getGroup();
+        if (!RuleDefinition.SOURCE_BUILDER.equals(rule.getSourceType()) || group == null || group.getFlow() == null
+                || isBlank(rule.getSourceJson())) {
+            return;
+        }
+        RuleFlow flow = group.getFlow();
+        rule.setDrlText(drlGenerator.fromJson(rule.getSourceJson(), flow.getId(), flow.getFlowCode(),
+                lookupRegistry.typesFor(flow.getId()), group.getGroupCode(),
+                flow.getFlowCode() + "." + group.getGroupCode()));
+    }
+
     /** Validate the candidate against the live set, save, reload, and return the view. */
     private RuleView persist(RuleDefinition entity) {
         ruleBaseProvider.validate(candidateActiveSet(entity));
@@ -378,13 +408,12 @@ public class RuleAdminService {
         return toView(saved);
     }
 
-    private String resolveFactType(String flowCode) {
+    private RuleFlow resolveFlow(String flowCode) {
         if (isBlank(flowCode)) {
-            throw new RuleCompilationException("Builder spec has no flow to resolve a fact type from.");
+            throw new RuleCompilationException("Builder spec has no flow.");
         }
         return flowRepository.findByFlowCode(flowCode)
-                .map(RuleFlow::getFactType)
-                .orElseThrow(() -> new RuleCompilationException("No flow '" + flowCode + "' to resolve a fact type."));
+                .orElseThrow(() -> new RuleCompilationException("No flow '" + flowCode + "'."));
     }
 
     /**

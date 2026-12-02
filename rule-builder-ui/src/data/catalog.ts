@@ -17,25 +17,16 @@ export interface FlowMeta {
   flowCode: string
   flowName: string          // == flowCode (kept for readability across screens)
   label: string
-  requestClass: string | null
-  factType: string          // fully-qualified context class the engine routes on
-  factSimpleName: string    // short class name used in the DRL pattern
+  requestClass: string | null   // routing key (FQN of the request the service passes to execute)
+  requestSimpleName: string     // short class name, for display
   active: boolean
   groups: GroupMeta[]       // shared groups first, then the flow's own, in firing order
 }
-
-// Fallback fact name for the client-side DRL preview when a flow has no fact type.
-export const FALLBACK_FACT = 'Context'
 
 export function simpleName(fqn: string): string {
   if (!fqn) return ''
   const i = fqn.lastIndexOf('.')
   return i >= 0 ? fqn.slice(i + 1) : fqn
-}
-
-export function packageOf(fqn: string): string {
-  const i = fqn.lastIndexOf('.')
-  return i >= 0 ? fqn.slice(0, i) : ''
 }
 
 /** TRANSFER_TRANSACTION -> "Transfer Transaction" */
@@ -53,8 +44,7 @@ export function buildFlowMetas(flows: FlowView[]): FlowMeta[] {
     flowName: f.flowCode,
     label: f.label && f.label.trim() ? f.label : prettyFlow(f.flowCode),
     requestClass: f.requestClass ?? null,
-    factType: f.factType ?? '',
-    factSimpleName: f.factType ? simpleName(f.factType) : FALLBACK_FACT,
+    requestSimpleName: f.requestClass ? simpleName(f.requestClass) : '—',
     active: f.active,
     groups: (f.groups ?? []).map(g => ({
       id: g.id, code: g.groupCode, orderNo: g.orderNo, shared: g.shared, active: g.active,
@@ -64,6 +54,13 @@ export function buildFlowMetas(flows: FlowView[]): FlowMeta[] {
 
 export function fieldByKey(fields: FieldCatalogRow[], key: string): FieldCatalogRow | undefined {
   return fields.find(f => f.fieldKey === key)
+}
+
+/** Context key a catalog field reads: first DRL_PATH segment, '!' stripped (userLimit!.limit -> userLimit). */
+export function rootOf(f: Pick<FieldCatalogRow, 'drlPath' | 'fieldKey'>): string {
+  const path = (f.drlPath || f.fieldKey).replace(/!/g, '').trim()
+  const i = path.indexOf('.')
+  return i < 0 ? path : path.slice(0, i)
 }
 
 export const OPERATOR_LABELS: Record<string, string> = {
@@ -79,7 +76,7 @@ export const FLOW_ACCENT: Record<string, string> = {
   ACCOUNT_CLOSURE: '#6d49d4',
 }
 export const GROUP_COLOR: Record<string, string> = {
-  COMMON: '#6d49d4', TRANSFER: '#2056d6', VELOCITY: '#c98400',
+  COMMON: '#6d49d4', SECURITY: '#0e7490', TRANSFER: '#2056d6', VELOCITY: '#c98400',
   COMPLIANCE: '#e03b4b', LOAN: '#0f9d6c', CLOSURE: '#7c5cff',
 }
 export const accentOf = (flowName: string): string => FLOW_ACCENT[flowName] ?? '#2056d6'

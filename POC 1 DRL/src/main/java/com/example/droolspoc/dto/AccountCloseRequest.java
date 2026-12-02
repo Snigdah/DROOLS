@@ -19,4 +19,10 @@ public class AccountCloseRequest {
     private String accountNo;
 
     private String reason;
+
+    /**
+     * Closing before the minimum term (optional, default false). Not copied into any lookup DTO:
+     * {@code SettlementService} reads it to compute the provided {@code settlement} value.
+     */
+    private Boolean earlyClosure;
 }

@@ -1,143 +1,93 @@
 package com.example.droolspoc;
 
+import com.example.droolspoc.dto.AccountCloseRequest;
+import com.example.droolspoc.dto.AccountCloseResponse;
 import com.example.droolspoc.dto.TransactionRequest;
 import com.example.droolspoc.dto.TransactionResponse;
-import com.example.droolspoc.model.Product;
-import com.example.droolspoc.model.User;
-import com.example.droolspoc.model.UserLimit;
-import com.example.droolspoc.model.ValidationContext;
-import com.example.droolspoc.lookup.TransferLookupService;
+import com.example.droolspoc.model.SettlementQuote;
+import com.example.droolspoc.service.ClosureRuleService;
+import com.example.droolspoc.service.SettlementService;
 import com.example.droolspoc.service.TransactionRuleService;
-import leads.ruleengine.core.context.GlobalContext;
+import leads.ruleengine.core.context.RuleResult;
 import leads.ruleengine.core.service.RuleExecutionService;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doAnswer;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * Unit tests of the rule services (JUnit 5 + Mockito). The rule engine is mocked: these tests check what the
+ * services hand to it and how they map its decision, not the rules themselves (run test-requests.http or
+ * seed.ps1 -Test against a running app for that).
+ */
 class TransactionRuleServiceTest {
 
-    private TransferLookupService lookup;
-    private ExecutorService lookupExecutor;
-    private RuleExecutionService ruleEngine;
-    private GlobalContext globalContext;
-    private TransactionRuleService service;
-
-    @BeforeEach
-    void setUp() {
-        lookup = mock(TransferLookupService.class);
-        lookupExecutor = Executors.newVirtualThreadPerTaskExecutor();
-        ruleEngine = mock(RuleExecutionService.class);
-        globalContext = new GlobalContext();
-        service = new TransactionRuleService(
-                ruleEngine, globalContext, lookupExecutor, lookup);
-    }
-
-    @AfterEach
-    void tearDown() {
-        lookupExecutor.shutdown();
-    }
-
     @Test
-    void validateBuildsContextAndExecutesTheMappedFlow() {
-        UserLimit limit = limit("USER-001", new BigDecimal("10000"));
-        Product product = product("100001", 1);
-        when(lookup.userLimit("USER-001")).thenReturn(limit);
-        when(lookup.product("100001")).thenReturn(product);
-        when(lookup.user("USER-001")).thenReturn(user("USER-001", true));
-        doAnswer(invocation -> {
-            ValidationContext ctx = invocation.getArgument(0);
-            ctx.setValid(false);
-            ctx.setPermissionDenied(true);
-            ctx.setValidationMessage("Blocked: user is blocked");
-            return null;
-        }).when(ruleEngine).execute(any(), eq(TransactionRequest.class), eq(globalContext));
-
-        TransactionResponse response = service.validate(request("USER-001", "100001", new BigDecimal("15000")));
-
-        ArgumentCaptor<ValidationContext> context = ArgumentCaptor.forClass(ValidationContext.class);
-        verify(ruleEngine).execute(context.capture(), eq(TransactionRequest.class), eq(globalContext));
-        assertSame(limit, context.getValue().getUserLimit());
-        assertSame(product, context.getValue().getProduct());
-        assertEquals("USER-001", context.getValue().getUserId());
-        assertEquals("USER-001", context.getValue().getTransaction().getUserId());
-        assertEquals(new BigDecimal("15000"), context.getValue().getTransaction().getAmount());
-        assertFalse(response.valid());
-        assertEquals("Blocked: user is blocked", response.message());
-    }
-
-    @Test
-    void missingUserLimitReturns422() {
-        when(lookup.userLimit(any())).thenThrow(new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "No user limit"));
-        when(lookup.product(any())).thenReturn(product("100001", 1));
-        when(lookup.user(any())).thenReturn(user("UNKNOWN", true));
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.validate(request("UNKNOWN", "100001", new BigDecimal("10"))));
-
-        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, ex.getStatusCode());
-    }
-
-    @Test
-    void missingProductReturns422() {
-        when(lookup.userLimit(any())).thenReturn(limit("USER-001", new BigDecimal("10000")));
-        when(lookup.product(any())).thenThrow(new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "No product"));
-        when(lookup.user(any())).thenReturn(user("USER-001", true));
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.validate(request("USER-001", "999999", new BigDecimal("10"))));
-
-        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, ex.getStatusCode());
-    }
-
-    private static TransactionRequest request(String userId, String sourceAccount, BigDecimal amount) {
+    void transferPassesOnlyTheRequestAndMapsABlock() {
+        // given: the engine blocks
+        RuleExecutionService engine = mock(RuleExecutionService.class);
+        RuleResult blocked = new RuleResult();
+        blocked.block("Blocked: over limit");
         TransactionRequest request = new TransactionRequest();
-        request.setUserId(userId);
-        request.setTransactionMode("ONLINE");
-        request.setDebitCredit("D");
-        request.setSourceAccount(sourceAccount);
-        request.setCurrency("BDT");
-        request.setAmount(amount);
-        return request;
+        when(engine.execute(same(request))).thenReturn(blocked);
+
+        // when
+        TransactionResponse response = new TransactionRuleService(engine).validate(request);
+
+        // then: execute(request) - no context object, no provided map
+        verify(engine).execute(same(request));
+        assertFalse(response.valid());
+        assertTrue(response.permissionDenied());
+        assertEquals("Blocked: over limit", response.message());
     }
 
-    private static UserLimit limit(String userId, BigDecimal amount) {
-        UserLimit limit = new UserLimit();
-        limit.setUserId(userId);
-        limit.setTransactionMode("ONLINE");
-        limit.setDrCrType("D");
-        limit.setLimit(amount);
-        return limit;
+    @Test
+    void transferWithNoMatchingRuleIsValid() {
+        RuleExecutionService engine = mock(RuleExecutionService.class);
+        when(engine.execute(any(TransactionRequest.class))).thenReturn(new RuleResult());
+
+        TransactionResponse response = new TransactionRuleService(engine).validate(new TransactionRequest());
+
+        assertTrue(response.valid());
+        assertFalse(response.permissionDenied());
     }
 
-    private static Product product(String sourceAccount, int drRes) {
-        Product product = new Product();
-        product.setSourceAccount(sourceAccount);
-        product.setDrRes(drRes);
-        return product;
+    @Test
+    @SuppressWarnings("unchecked")
+    void closurePassesTheSettlementAsAProvidedValue() {
+        RuleExecutionService engine = mock(RuleExecutionService.class);
+        when(engine.execute(any(), anyMap())).thenReturn(new RuleResult());
+        AccountCloseRequest request = new AccountCloseRequest();
+        request.setAccountNo("ACC-900");
+        request.setEarlyClosure(true);
+
+        AccountCloseResponse response = new ClosureRuleService(engine, new SettlementService()).validate(request);
+
+        ArgumentCaptor<Map<String, ?>> provided = ArgumentCaptor.forClass(Map.class);
+        verify(engine).execute(same(request), provided.capture());
+        SettlementQuote quote = (SettlementQuote) provided.getValue().get("settlement");
+        assertEquals(1, provided.getValue().size());
+        assertTrue(quote.isEarlyClosure());
+        assertEquals(0, new BigDecimal("500.00").compareTo(quote.getPendingCharges()));
+        assertTrue(response.valid());
     }
 
-    private static User user(String userId, boolean kyc) {
-        User user = new User();
-        user.setUserId(userId);
-        user.setKycVerified(kyc);
-        return user;
+    @Test
+    void settlementWithoutEarlyClosureHasNoCharges() {
+        AccountCloseRequest request = new AccountCloseRequest();   // earlyClosure null -> false
+        SettlementQuote quote = new SettlementService().quote(request);
+        assertFalse(quote.isEarlyClosure());
+        assertEquals(0, BigDecimal.ZERO.compareTo(quote.getPendingCharges()));
     }
 }

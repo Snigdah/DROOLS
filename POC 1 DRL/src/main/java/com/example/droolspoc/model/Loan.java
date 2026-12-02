@@ -6,7 +6,9 @@ import lombok.Setter;
 import java.math.BigDecimal;
 
 /**
- * Loan input fact (inside {@link LoanValidationContext}). Built from the loan request.
+ * Loan application data, context key {@code loan}. Also the parameter DTO of
+ * {@code LoanLookupService.loan(..)}: the rule engine fills it from {@code LoanRequest} by property name
+ * (userId, amount, tenureMonths, purpose) and the method returns it.
  */
 @Getter
 @Setter

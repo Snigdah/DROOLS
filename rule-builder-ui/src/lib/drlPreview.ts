@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 // Client-side preview helpers for the recursive condition tree.
 //  - toJson()      : instant Source JSON (what gets saved as SOURCE_JSON)
-//  - generateDrl() : OFFLINE fallback only; the live DRL + compile result come
+//  - generateDrl() : OFFLINE fallback only (map form, #flow guard); the live DRL + compile result come
 //                    from POST /admin/rules/preview (server-authoritative)
 //  - validate()    : light client gate before we bother the engine
 //  - cleanSpec()   : normalise the spec before sending / storing
@@ -11,7 +11,7 @@ import type {
   BuilderRuleSpec, ConditionNode, ConditionLeaf, FieldCatalogRow,
 } from '../api/ruleEngineApi'
 import { isGroup } from '../api/ruleEngineApi'
-import { fieldByKey, packageOf, OPERATOR_LABELS } from '../data/catalog'
+import { fieldByKey, OPERATOR_LABELS } from '../data/catalog'
 import type { FlowMeta } from '../data/catalog'
 
 const NEG: Record<string, string> = {
@@ -45,9 +45,27 @@ export function toJson(spec: BuilderRuleSpec): string {
   return JSON.stringify(cleanSpec(spec), null, 2)
 }
 
-// ---- offline DRL fallback (mirrors RuleDrlGenerator) -------------------------
+// ---- offline DRL fallback (mirrors RuleDrlGenerator, library 4.2) ----------
+// The rule session's only fact is the context map. Each catalog path becomes a typed read of one
+// key, guarded by a null check:  (this["userLimit"] != null && ((x.UserLimit) this["userLimit"]).limit > 5)
+// and every rule first checks the flow it belongs to:  this["#flow"] == "<flowId>".
+
+/** key -> Java type FQN (lookup return type or PROVIDED_TYPE); unknown keys are read untyped. */
+export type KeyTypes = Record<string, string>
+
+const FLOW_KEY = '#flow'
+
+function access(path: string, types: KeyTypes, guards: Set<string>): string {
+  const p = path.trim()
+  const dot = p.indexOf('.')
+  const root = (dot < 0 ? p : p.slice(0, dot)).replace(/!/g, '').trim()
+  const rest = dot < 0 ? '' : p.slice(dot + 1)
+  guards.add(root)
+  const read = types[root] ? `((${types[root]}) this["${root}"])` : `this["${root}"]`
+  return rest ? `${read}.${rest}` : read
+}
+
 function literal(leaf: ConditionLeaf, fields: FieldCatalogRow[]): string {
-  if (leaf.valueField) return fieldByKey(fields, leaf.valueField)?.drlPath ?? leaf.valueField
   const f = fieldByKey(fields, leaf.field)
   const v = leaf.value
   if (v === undefined || v === '') return '""'
@@ -57,32 +75,38 @@ function literal(leaf: ConditionLeaf, fields: FieldCatalogRow[]): string {
   return `"${String(v).replace(/"/g, '\\"')}"`
 }
 
-function genNode(node: ConditionNode, fields: FieldCatalogRow[], negate: boolean): string {
+function genNode(node: ConditionNode, fields: FieldCatalogRow[], types: KeyTypes, negate: boolean): string {
   if (isGroup(node)) {
     const effective = negate ? (node.operator === 'AND' ? 'OR' : 'AND') : node.operator
     const joiner = effective === 'AND' ? ' && ' : ' || '
-    const parts = node.children.map(c => genNode(c, fields, negate))
-    return '(' + parts.join(joiner) + ')'
+    return '(' + node.children.map(c => genNode(c, fields, types, negate)).join(joiner) + ')'
   }
-  const path = fieldByKey(fields, node.field)?.drlPath ?? node.field
+  const guards = new Set<string>()
+  const left = access(fieldByKey(fields, node.field)?.drlPath ?? node.field, types, guards)
+  const right = node.valueField
+    ? access(fieldByKey(fields, node.valueField)?.drlPath ?? node.valueField, types, guards)
+    : literal(node, fields)
   const op = negate ? (NEG[node.operator] ?? node.operator) : node.operator
-  return `${path} ${op} ${literal(node, fields)}`
+  // the guard is never negated: missing data makes the condition false in both branches
+  const guard = [...guards].map(r => `this["${r}"] != null && `).join('')
+  return `(${guard}${left} ${op} ${right})`
 }
 
 function thenBlock(decision: string, message?: string): string {
-  // the decision goes to the library-owned RuleResult global, not to the context
+  // the decision goes to the library-owned RuleResult global
   const msg = message ? `"${message.replace(/"/g, '\\"')}"` : 'null'
   return `        result.${decision === 'block' ? 'block' : 'allow'}(${msg});`
 }
 
-function renderRule(name: string, group: string, salience: number, fact: string,
+function renderRule(name: string, group: string, salience: number, flowId: number,
                     predicate: string, decision: string, message?: string): string {
   return [
     `rule "${name}"`,
     `    agenda-group "${group}"`,
     `    salience ${salience}`,
     `    when`,
-    `        $ctx : ${fact}(`,
+    `        $ctx : java.util.Map(`,
+    `            this["${FLOW_KEY}"] == "${flowId}",`,
     `            ${predicate}`,
     `        )`,
     `    then`,
@@ -91,19 +115,17 @@ function renderRule(name: string, group: string, salience: number, fact: string,
   ].join('\n')
 }
 
-export function generateDrl(spec: BuilderRuleSpec, flow: FlowMeta, fields: FieldCatalogRow[]): string {
-  const name = spec.ruleName?.trim() || 'Untitled rule'
+export function generateDrl(spec: BuilderRuleSpec, flow: FlowMeta, fields: FieldCatalogRow[], types: KeyTypes = {}): string {
+  const name = `${flow.flowCode}.${spec.agendaGroup}::${spec.ruleName?.trim() || 'Untitled rule'}`
   const salience = spec.salience ?? 0
-  const pkg = (flow.factType && packageOf(flow.factType)) || 'com.example.droolspoc.model'
-  const header = `package ${pkg};\n\nglobal leads.ruleengine.core.context.RuleResult result;\n\n`
-
+  const header = `package leads.ruleengine.generated;\n\nglobal leads.ruleengine.core.context.RuleResult result;\n\n`
   const rules = [
-    renderRule(name, spec.agendaGroup, salience, flow.factType || flow.factSimpleName,
-      genNode(spec.conditionTree, fields, false), spec.then.decision, spec.then.message),
+    renderRule(name, spec.agendaGroup, salience, flow.id,
+      genNode(spec.conditionTree, fields, types, false), spec.then.decision, spec.then.message),
   ]
   if (spec.otherwise) {
-    rules.push(renderRule(`${name} - otherwise`, spec.agendaGroup, salience, flow.factType || flow.factSimpleName,
-      genNode(spec.conditionTree, fields, true), spec.otherwise.decision, spec.otherwise.message))
+    rules.push(renderRule(`${name} - otherwise`, spec.agendaGroup, salience, flow.id,
+      genNode(spec.conditionTree, fields, types, true), spec.otherwise.decision, spec.otherwise.message))
   }
   return header + rules.join('\n\n') + '\n'
 }

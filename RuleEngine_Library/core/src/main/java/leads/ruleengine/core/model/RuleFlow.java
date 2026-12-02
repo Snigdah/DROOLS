@@ -16,10 +16,9 @@ import jakarta.persistence.Table;
  * The consuming service calls {@code execute(context, <RequestClass>.class, ...)}; the engine
  * looks the class name up here to find the flow, then runs the flow's groups.</p>
  *
- * <p>{@code factType} is the fully-qualified context class the flow's own rules match on
- * ({@code $ctx : <factType>(...)}); the DRL generator reads it once from here. Shared COMMON
- * rules match the common base context and are hand-written DRL, so they need no fact type of
- * their own.</p>
+ * <p>The flow's context entries are rows of {@code RULE_FLOW_LOOKUP} (lookups) and {@code RULE_FLOW_PROVIDED}
+ * (values the caller passes).
+ * {@code factType} is a 3.x leftover: nullable and not read since 4.0.0.</p>
  *
  * <p>Developer-managed: flows are seeded by the DBA / startup, never created by end users.</p>
  *
@@ -42,8 +41,11 @@ public class RuleFlow {
     @Column(name = "REQUEST_CLASS", unique = true, length = 500)
     private String requestClass;
 
-    /** Fully-qualified context class the flow's own rules match on. */
-    @Column(name = "FACT_TYPE", nullable = false, length = 500)
+    /**
+     * 3.x: fully-qualified context class the flow's rules matched on. Since 4.0.0 not read (the rule fact is
+     * the context map); nullable, kept for migration, to be dropped in a later release.
+     */
+    @Column(name = "FACT_TYPE", length = 500)
     private String factType;
 
     /** Friendly label for the UI, e.g. {@code Transfer Transaction}. */

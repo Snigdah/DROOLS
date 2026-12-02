@@ -4,6 +4,7 @@ import com.leads.exceptionHandler.ResourceNotFoundException;
 import leads.ruleengine.core.approval.PendingApprovalException;
 import leads.ruleengine.core.approval.RuleApprovalController;
 import leads.ruleengine.core.controller.FlowAdminController;
+import leads.ruleengine.core.controller.LookupAdminController;
 import leads.ruleengine.core.controller.RuleAdminController;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
@@ -28,7 +29,7 @@ import java.util.Map;
  * @author K M Farhat Snigdah
  */
 @RestControllerAdvice(assignableTypes = {RuleAdminController.class, FlowAdminController.class,
-        RuleApprovalController.class})
+        LookupAdminController.class, RuleApprovalController.class})
 @ConditionalOnProperty(prefix = "rule-engine.admin", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class RuleEngineAdminExceptionHandler {
 
@@ -47,6 +48,12 @@ public class RuleEngineAdminExceptionHandler {
     /** A group still holds rules and was not force-deleted -> 409. */
     @ExceptionHandler(GroupInUseException.class)
     public ResponseEntity<Map<String, Object>> handleGroupInUse(GroupInUseException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** A lookup row's key is still read by an active rule -> 409. */
+    @ExceptionHandler(LookupInUseException.class)
+    public ResponseEntity<Map<String, Object>> handleLookupInUse(LookupInUseException ex) {
         return build(HttpStatus.CONFLICT, ex.getMessage());
     }
 

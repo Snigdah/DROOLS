@@ -10,11 +10,14 @@ import leads.ruleengine.core.dto.FlowView;
 import leads.ruleengine.core.dto.GroupView;
 import leads.ruleengine.core.exception.FlowNotConfiguredException;
 import leads.ruleengine.core.exception.GroupInUseException;
+import leads.ruleengine.core.lookup.LookupRegistry;
 import leads.ruleengine.core.model.RuleDefinition;
 import leads.ruleengine.core.model.RuleFlow;
 import leads.ruleengine.core.model.RuleGroup;
 import leads.ruleengine.core.repository.RuleDefinitionRepository;
 import leads.ruleengine.core.repository.RuleFieldCatalogRepository;
+import leads.ruleengine.core.repository.RuleFlowLookupRepository;
+import leads.ruleengine.core.repository.RuleFlowProvidedRepository;
 import leads.ruleengine.core.repository.RuleFlowRepository;
 import leads.ruleengine.core.repository.RuleGroupRepository;
 import org.slf4j.Logger;
@@ -60,6 +63,11 @@ public class FlowAdminService {
     private final DecisionFlowResolver flowResolver;
     private final RuleBaseProvider ruleBaseProvider;
     private final RuleDrlGenerator drlGenerator;
+    private final RuleFlowLookupRepository lookupRepository;
+    private final RuleFlowProvidedRepository providedRepository;
+    private final LookupRegistry lookupRegistry;
+    private final BuilderDrlUpgrader builderDrlUpgrader;
+    private final RequiredDataResolver requiredDataResolver;
     private final ObjectProvider<ChangeApprovalSubmitter> approvals;
 
     public FlowAdminService(RuleFlowRepository flowRepository,
@@ -69,6 +77,11 @@ public class FlowAdminService {
                             DecisionFlowResolver flowResolver,
                             RuleBaseProvider ruleBaseProvider,
                             RuleDrlGenerator drlGenerator,
+                            RuleFlowLookupRepository lookupRepository,
+                            RuleFlowProvidedRepository providedRepository,
+                            LookupRegistry lookupRegistry,
+                            BuilderDrlUpgrader builderDrlUpgrader,
+                            RequiredDataResolver requiredDataResolver,
                             ObjectProvider<ChangeApprovalSubmitter> approvals) {
         this.flowRepository = flowRepository;
         this.groupRepository = groupRepository;
@@ -77,6 +90,11 @@ public class FlowAdminService {
         this.flowResolver = flowResolver;
         this.ruleBaseProvider = ruleBaseProvider;
         this.drlGenerator = drlGenerator;
+        this.lookupRepository = lookupRepository;
+        this.providedRepository = providedRepository;
+        this.lookupRegistry = lookupRegistry;
+        this.builderDrlUpgrader = builderDrlUpgrader;
+        this.requiredDataResolver = requiredDataResolver;
         this.approvals = approvals;
     }
 
@@ -131,8 +149,9 @@ public class FlowAdminService {
                 }
             }
         }
+        lookupRegistry.reload();        // REQUEST_CLASS may have changed: argument plans depend on it
         flowResolver.reload();
-        log.info("Flow '{}' upserted; routing reloaded.", saved.getFlowCode());
+        log.info("Flow '{}' upserted; lookups and routing reloaded.", saved.getFlowCode());
         return toView(saved, groupsOfFlow(saved.getFlowCode()));
     }
 
@@ -147,15 +166,18 @@ public class FlowAdminService {
         return toView(saved, groupsOfFlow(flowCode));
     }
 
-    /** Permanently delete a flow. 409 if it still has groups or fields, unless {@code force}. */
+    /** Permanently delete a flow. 409 if it still has groups, fields, lookup or provided rows, unless {@code force}. */
     @Transactional
     public void deleteFlow(String flowCode, boolean force) {
         RuleFlow flow = requireFlow(flowCode);
         List<RuleGroup> groups = groupRepository.findByFlow_IdOrderByOrderNoAsc(flow.getId());
         long fields = catalogRepository.countByFlow_Id(flow.getId());
-        if ((!groups.isEmpty() || fields > 0) && !force) {
-            throw new GroupInUseException("Flow '" + flowCode + "' still has " + groups.size()
-                    + " group(s) and " + fields + " field(s). Delete them first, or call again with ?force=true.");
+        long lookups = lookupRepository.countByFlow_Id(flow.getId());
+        long provided = providedRepository.countByFlow_Id(flow.getId());
+        if ((!groups.isEmpty() || fields > 0 || lookups > 0 || provided > 0) && !force) {
+            throw new GroupInUseException("Flow '" + flowCode + "' still has " + groups.size() + " group(s), "
+                    + fields + " field(s), " + lookups + " lookup row(s) and " + provided
+                    + " provided row(s). Delete them first, or call again with ?force=true.");
         }
         boolean removedRules = false;
         for (RuleGroup g : groups) {
@@ -168,12 +190,33 @@ public class FlowAdminService {
         if (fields > 0) {
             catalogRepository.deleteByFlow_Id(flow.getId());
         }
+        if (lookups > 0) {
+            lookupRepository.deleteByFlow_Id(flow.getId());
+        }
+        if (provided > 0) {
+            providedRepository.deleteByFlow_Id(flow.getId());
+        }
         flowRepository.delete(flow);
+        lookupRegistry.reload();
         flowResolver.reload();
         if (removedRules) {
             ruleBaseProvider.reload();
         }
         log.info("Flow '{}' deleted (force={}, {} group(s)); reloaded.", flowCode, force, groups.size());
+    }
+
+    /**
+     * Full refresh after direct database changes: lookup registry, builder DRL (regenerated against the
+     * registry, saved only when changed), routing and the rule base, in that order.
+     */
+    @Transactional
+    public void reloadAll() {
+        lookupRegistry.reload();
+        builderDrlUpgrader.regenerateAll();
+        requiredDataResolver.reload();
+        flowResolver.reload();
+        ruleBaseProvider.reload();
+        log.info("Lookups, builder DRL, routing and rule base reloaded.");
     }
 
     // ---- Groups --------------------------------------------------------------------------
@@ -439,8 +482,8 @@ public class FlowAdminService {
                 continue;   // hand-written DRL is left untouched
             }
             RuleDefinition copy = RuleAdminService.copyOf(rule);
-            copy.setDrlText(drlGenerator.fromJson(rule.getSourceJson(), g.getFlow().getFactType(), code,
-                    g.getFlow().getFlowCode() + "." + code));
+            copy.setDrlText(drlGenerator.fromJson(rule.getSourceJson(), g.getFlow().getId(), g.getFlow().getFlowCode(),
+                    lookupRegistry.typesFor(g.getFlow().getId()), code, g.getFlow().getFlowCode() + "." + code));
             copy.setVersion(rule.getVersion() == null ? 1 : rule.getVersion() + 1);
             copy.setUpdatedAt(LocalDateTime.now());
             regenerated.add(copy);

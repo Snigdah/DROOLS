@@ -428,6 +428,7 @@ code, pre { font-family: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Conso
 .chip .tag { width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .chip .tag.allow { background: var(--green); }
 .chip .tag.block { background: var(--red); }
+.chip .tag.error { background: #b5790b; }
 
 .verdict {
   border-radius: var(--r-lg); padding: 26px 24px; text-align: center; box-shadow: var(--shadow);
@@ -792,3 +793,52 @@ tr.rule-link:hover td { background: var(--brand-50); }
 }
 .fl-del:hover { color: var(--red); border-color: #f3c4ca; background: var(--red-50); }
 .grp-note { font-size: 11.5px; color: var(--text-3); margin: 12px 2px 0; }
+
+/* ---------- Context sources (rule-engine 4.1) ---------- */
+.ctx-call { background: #0b1120; color: #cdd7ee; border-radius: 10px; padding: 10px 14px; font-size: 12.5px; margin-bottom: 16px; overflow-x: auto; white-space: nowrap; }
+.ctx-sub { font-size: 13px; font-weight: 650; color: var(--text); margin: 4px 0 8px; }
+.ctx-table th, .ctx-table td { padding: 10px 12px; font-size: 13px; }
+.ctx-key { display: inline-block; font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; font-weight: 650; color: var(--brand-600); background: var(--brand-50); border-radius: 6px; padding: 2px 8px; }
+.ctx-key.prov { color: var(--violet); background: var(--violet-50); }
+.ctx-chip { display: inline-block; font-size: 11.5px; font-weight: 650; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.ctx-chip.run  { background: var(--green-50); color: var(--green); }
+.ctx-chip.skip { background: #eef1f6; color: var(--text-3); }
+.ctx-chip.err  { background: var(--red-50); color: var(--red); }
+.ctx-props { font-size: 12px; color: var(--text-2); max-width: 280px; }
+.ctx-warn { font-size: 11.5px; color: #b5790b; margin-top: 3px; }
+.ctx-form { border: 1px dashed var(--border-2); border-radius: 12px; padding: 14px; margin-bottom: 16px; background: var(--surface-2); }
+.ctx-form-title { font-size: 13px; font-weight: 650; margin-bottom: 10px; }
+.ctx-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ctx-keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+/* ---- lookup parameters (rule-engine 4.2) ---- */
+.ctx-props { max-width: 360px; }
+.ctx-params { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.ctx-params-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 650; margin-bottom: 8px; }
+.ctx-params-head .faint { font-weight: 400; }
+.ctx-param-row { display: grid; grid-template-columns: 22px 1.6fr 1fr 30px 30px 30px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.ctx-param-row .icon-btn:disabled { opacity: .35; cursor: default; }
+.ctx-arg { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 2px 0; font-size: 12px; }
+.ctx-arg-pos { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #eef1f6; color: var(--text-3); font-size: 10.5px; font-weight: 700; }
+.ctx-chip.val { background: var(--amber-50); color: var(--amber); font-family: var(--mono, ui-monospace, monospace); }
+.ctx-chip.dto { background: var(--brand-50); color: var(--brand-600); }
+.ctx-sig { margin-top: 8px; font-size: 12.5px; color: var(--text-2); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; overflow-x: auto; white-space: nowrap; }
+
+/* ---- test console: which rules block a scenario ---- */
+.blk-card { margin-top: 14px; }
+.blk-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.blk-row:first-child { border-top: none; }
+.blk-row .blk-main { flex: 1; min-width: 0; }
+.blk-row .blk-msg { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+.blk-grp { display: inline-block; font-size: 11px; font-weight: 700; color: var(--text-3); background: #eef1f6; border-radius: 6px; padding: 1px 7px; margin-right: 6px; }
+.blk-state { font-size: 11.5px; font-weight: 650; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.blk-state.on { background: var(--red-50); color: var(--red); }
+.blk-state.off { background: var(--green-50); color: var(--green); }
+.blk-state.unknown { background: #eef1f6; color: var(--text-3); }
+.blk-now { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 13px; }
+.blk-now.allow { background: var(--green-50); color: var(--green); }
+.blk-now.block { background: var(--red-50); color: var(--red); }
+.blk-now.error { background: #eef1f6; color: var(--text-2); }
+.preset-row .chip .pid { font-family: var(--mono, ui-monospace, monospace); font-size: 11px; color: var(--text-3); margin-right: 2px; }
+.preset-row .chip.on { border-color: var(--brand); background: var(--brand-50); }
+.tc-edited { font-size: 11.5px; color: #b5790b; margin-top: 6px; }

@@ -1,0 +1,821 @@
+
+===== RULE_FLOW =====
+--- row 1
+  ID: 1
+  FLOW_CODE: TRANSFER_TRANSACTION
+  REQUEST_CLASS: com.example.droolspoc.dto.TransactionRequest
+  FACT_TYPE: com.example.droolspoc.model.ValidationContext
+  LABEL: Transfer Transaction
+  ACTIVE: 1
+--- row 2
+  ID: 2
+  FLOW_CODE: LOAN_APPLICATION
+  REQUEST_CLASS: com.example.droolspoc.dto.LoanRequest
+  FACT_TYPE: com.example.droolspoc.model.LoanValidationContext
+  LABEL: Loan Application
+  ACTIVE: 1
+--- row 3
+  ID: 3
+  FLOW_CODE: ACCOUNT_CLOSURE
+  REQUEST_CLASS: com.example.droolspoc.dto.AccountCloseRequest
+  FACT_TYPE: com.example.droolspoc.model.ClosureValidationContext
+  LABEL: Account Closure
+  ACTIVE: 1
+(3 rows)
+
+===== RULE_GROUP =====
+--- row 1
+  ID: 7
+  FLOW_ID: null
+  GROUP_CODE: COMMON
+  ORDER_NO: 1
+  ACTIVE: 1
+  RECORD_USER_ID: null
+  RECORD_DT: 2026-10-14 18:15:58.080851
+  ACTION_TYPE: null
+  APPROVE_FLAG: null
+--- row 2
+  ID: 2
+  FLOW_ID: 1
+  GROUP_CODE: VELOCITY
+  ORDER_NO: 2
+  ACTIVE: 1
+  RECORD_USER_ID: null
+  RECORD_DT: 2026-10-14 18:15:57.807628
+  ACTION_TYPE: null
+  APPROVE_FLAG: null
+--- row 3
+  ID: 3
+  FLOW_ID: 1
+  GROUP_CODE: COMPLIANCE
+  ORDER_NO: 3
+  ACTIVE: 1
+  RECORD_USER_ID: null
+  RECORD_DT: 2026-10-14 18:15:57.817625
+  ACTION_TYPE: null
+  APPROVE_FLAG: null
+--- row 4
+  ID: 8
+  FLOW_ID: 1
+  GROUP_CODE: BADACTOR
+  ORDER_NO: 4
+  ACTIVE: 1
+  RECORD_USER_ID: saikat1
+  RECORD_DT: 2026-10-15 20:00:16.141137
+  ACTION_TYPE: 0
+  APPROVE_FLAG: 1
+--- row 5
+  ID: 4
+  FLOW_ID: 2
+  GROUP_CODE: LOAN
+  ORDER_NO: 1
+  ACTIVE: 1
+  RECORD_USER_ID: null
+  RECORD_DT: 2026-10-14 18:15:57.983935
+  ACTION_TYPE: null
+  APPROVE_FLAG: null
+--- row 6
+  ID: 9
+  FLOW_ID: 2
+  GROUP_CODE: BADACTOR
+  ORDER_NO: 2
+  ACTIVE: 1
+  RECORD_USER_ID: saikat1
+  RECORD_DT: 2026-10-15 18:55:19.79331
+  ACTION_TYPE: 0
+  APPROVE_FLAG: 1
+--- row 7
+  ID: 5
+  FLOW_ID: 3
+  GROUP_CODE: CLOSURE
+  ORDER_NO: 1
+  ACTIVE: 1
+  RECORD_USER_ID: null
+  RECORD_DT: 2026-10-14 18:15:58.026281
+  ACTION_TYPE: null
+  APPROVE_FLAG: null
+--- row 8
+  ID: 6
+  FLOW_ID: 3
+  GROUP_CODE: COMPLIANCE
+  ORDER_NO: 2
+  ACTIVE: 1
+  RECORD_USER_ID: null
+  RECORD_DT: 2026-10-14 18:15:58.032402
+  ACTION_TYPE: null
+  APPROVE_FLAG: null
+(8 rows)
+
+===== RULE_FIELD_CATALOG =====
+--- row 1
+  ID: 1
+  FLOW_ID: null
+  FIELD_KEY: user.kycVerified
+  LABEL: KYC Verified
+  DATA_TYPE: BOOLEAN
+  DRL_PATH: user.kycVerified
+  ALLOWED_OPS: ==
+  ALLOWED_VALUES: Yes (true), No (false)
+--- row 2
+  ID: 2
+  FLOW_ID: 1
+  FIELD_KEY: transaction.amount
+  LABEL: Transaction Amount
+  DATA_TYPE: NUMBER
+  DRL_PATH: transaction.amount
+  ALLOWED_OPS: > < >= <= ==
+  ALLOWED_VALUES: null
+--- row 3
+  ID: 3
+  FLOW_ID: 1
+  FIELD_KEY: transaction.currency
+  LABEL: Currency
+  DATA_TYPE: ENUM
+  DRL_PATH: transaction.currency
+  ALLOWED_OPS: == !=
+  ALLOWED_VALUES: BDT, USD, EUR, GBP
+--- row 4
+  ID: 4
+  FLOW_ID: 1
+  FIELD_KEY: product.drRes
+  LABEL: Debit Restricted
+  DATA_TYPE: BOOLEAN
+  DRL_PATH: product.drRes
+  ALLOWED_OPS: ==
+  ALLOWED_VALUES: Yes (1), No (0)
+--- row 5
+  ID: 5
+  FLOW_ID: 1
+  FIELD_KEY: userLimit.limit
+  LABEL: User Limit
+  DATA_TYPE: NUMBER
+  DRL_PATH: userLimit.limit
+  ALLOWED_OPS: > < >= <=
+  ALLOWED_VALUES: null
+--- row 6
+  ID: 6
+  FLOW_ID: 1
+  FIELD_KEY: transaction.channel
+  LABEL: Channel
+  DATA_TYPE: ENUM
+  DRL_PATH: transaction.channel
+  ALLOWED_OPS: == !=
+  ALLOWED_VALUES: ATM, POS, ONLINE, BRANCH, AGENT
+--- row 7
+  ID: 7
+  FLOW_ID: 1
+  FIELD_KEY: transaction.country
+  LABEL: Destination Country
+  DATA_TYPE: ENUM
+  DRL_PATH: transaction.country
+  ALLOWED_OPS: == !=
+  ALLOWED_VALUES: BD, US, UK, AE, SG, OTHER
+--- row 8
+  ID: 8
+  FLOW_ID: 1
+  FIELD_KEY: transaction.dailyTxnCount
+  LABEL: Daily Txn Count
+  DATA_TYPE: NUMBER
+  DRL_PATH: transaction.dailyTxnCount
+  ALLOWED_OPS: > < >= <= ==
+  ALLOWED_VALUES: null
+--- row 9
+  ID: 9
+  FLOW_ID: 2
+  FIELD_KEY: loan.amount
+  LABEL: Loan Amount
+  DATA_TYPE: NUMBER
+  DRL_PATH: loan.amount
+  ALLOWED_OPS: > < >= <=
+  ALLOWED_VALUES: null
+--- row 10
+  ID: 10
+  FLOW_ID: 2
+  FIELD_KEY: customer.creditScore
+  LABEL: Credit Score
+  DATA_TYPE: NUMBER
+  DRL_PATH: customer.creditScore
+  ALLOWED_OPS: > < >= <=
+  ALLOWED_VALUES: null
+--- row 11
+  ID: 11
+  FLOW_ID: 3
+  FIELD_KEY: account.balance
+  LABEL: Account Balance
+  DATA_TYPE: NUMBER
+  DRL_PATH: account.balance
+  ALLOWED_OPS: > < >= <= == !=
+  ALLOWED_VALUES: null
+--- row 12
+  ID: 12
+  FLOW_ID: 3
+  FIELD_KEY: account.status
+  LABEL: Account Status
+  DATA_TYPE: ENUM
+  DRL_PATH: account.status
+  ALLOWED_OPS: == !=
+  ALLOWED_VALUES: ACTIVE, DORMANT, FROZEN, CLOSED
+(12 rows)
+
+===== RULE_DEFINITION =====
+--- row 1
+  ID: 5
+  GROUP_ID: 2
+  RULE_NAME: Block rapid high-value agent transfers
+  SOURCE_TYPE: BUILDER
+  SOURCE_JSON: {"ruleName":"Block rapid high-value agent transfers","flow":"TRANSFER_TRANSACTION","agendaGroup":"VELOCITY","salience":20,"conditionTree":{"type":"GROUP","operator":"AND","children":[{"type":"CONDITION","field":"transaction.channel","operator":"==","value":"AGENT"},{"type":"CONDITION","field":"transaction.amount","operator":">","value":50000},{"type":"CONDITION","field":"transaction.dailyTxnCount","operator":">=","value":6}]},"then":{"decision":"block","message":"Blocked: too many high-value agent transfers today"}}
+  DRL_TEXT: package com.example.droolspoc.model;
+
+global leads.ruleengine.core.context.RuleResult result;
+
+rule "TRANSFER_TRANSACTION.VELOCITY::Block rapid high-value agent transfers"
+    agenda-group "VELOCITY"
+    salience 20
+    when
+        $ctx : com.example.droolspoc.model.ValidationContext(
+            (transaction.channel == "AGENT" && transaction.amount > 50000 && transaction.dailyTxnCount >= 6)
+        )
+    then
+        result.block("Blocked: too many high-value agent transfers today");
+end
+  VERSION_NO: 3
+  STATUS: INACTIVE
+  ACTIVE: 0
+  CREATED_BY: sarwar1
+  UPDATED_AT: 2026-10-15 13:08:38.248052
+  RECORD_USER_ID: null
+  RECORD_DT: 2026-10-15 20:10:35.374828
+  ACTION_TYPE: null
+  APPROVE_FLAG: 0
+--- row 2
+  ID: 6
+  GROUP_ID: 2
+  RULE_NAME: Layered channel & geo screen
+  SOURCE_TYPE: BUILDER
+  SOURCE_JSON: {"ruleName":"Layered channel & geo screen","flow":"TRANSFER_TRANSACTION","agendaGroup":"VELOCITY","salience":20,"conditionTree":{"type":"GROUP","operator":"AND","children":[{"type":"GROUP","operator":"AND","children":[{"type":"CONDITION","field":"transaction.amount","operator":">","value":10000},{"type":"GROUP","operator":"OR","children":[{"type":"CONDITION","field":"transaction.channel","operator":"==","value":"ONLINE"},{"type":"CONDITION","field":"transaction.channel","operator":"==","value":"AGENT"}]}]},{"type":"GROUP","operator":"AND","children":[{"type":"GROUP","operator":"OR","children":[{"type":"CONDITION","field":"transaction.country","operator":"==","value":"US"},{"type":"CONDITION","field":"transaction.country","operator":"==","value":"OTHER"}]},{"type":"CONDITION","field":"transaction.currency","operator":"!=","value":"BDT"}]}]},"then":{"decision":"block","message":"Blocked: layered channel & geo screening"}}
+  DRL_TEXT: package com.example.droolspoc.model;
+
+global leads.ruleengine.core.context.RuleResult result;
+
+rule "TRANSFER_TRANSACTION.VELOCITY::Layered channel & geo screen"
+    agenda-group "VELOCITY"
+    salience 20
+    when
+        $ctx : com.example.droolspoc.model.ValidationContext(
+            ((transaction.amount > 10000 && (transaction.channel == "ONLINE" || transaction.channel == "AGENT")) && ((transaction.country == "US" || transaction.country == "OTHER") && transaction.currency != "BDT"))
+        )
+    then
+        result.block("Blocked: layered channel & geo screening");
+end
+  VERSION_NO: 2
+  STATUS: INACTIVE
+  ACTIVE: 0
+  CREATED_BY: farhat
+  UPDATED_AT: 2026-10-15 19:56:26.825671
+  RECORD_USER_ID: null
+  RECORD_DT: 2026-10-15 19:57:10.286549
+  ACTION_TYPE: null
+  APPROVE_FLAG: 0
+--- row 3
+  ID: 7
+  GROUP_ID: 3
+  RULE_NAME: Block high-value cross-border non-BDT transfer
+  SOURCE_TYPE: BUILDER
+  SOURCE_JSON: {"ruleName":"Block high-value cross-border non-BDT transfer","flow":"TRANSFER_TRANSACTION","agendaGroup":"COMPLIANCE","salience":20,"conditionTree":{"type":"GROUP","operator":"AND","children":[{"type":"CONDITION","field":"transaction.currency","operator":"!=","value":"BDT"},{"type":"CONDITION","field":"transaction.amount","operator":">=","value":100000},{"type":"CONDITION","field":"transaction.country","operator":"==","value":"OTHER"}]},"then":{"decision":"block","message":"Blocked: cross-border high-value transfer needs manual review"}}
+  DRL_TEXT: package com.example.droolspoc.model;
+
+global leads.ruleengine.core.context.RuleResult result;
+
+rule "TRANSFER_TRANSACTION.COMPLIANCE::Block high-value cross-border non-BDT transfer"
+    agenda-group "COMPLIANCE"
+    salience 20
+    when
+        $ctx : com.example.droolspoc.model.ValidationContext(
+            (transaction.currency != "BDT" && transaction.amount >= 100000 && transaction.country == "OTHER")
+        )
+    then
+        result.block("Blocked: cross-border high-value transfer needs manual review");
+end
+  VERSION_NO: 2
+  STATUS: INACTIVE
+  ACTIVE: 0
+  CREATED_BY: farhat
+  UPDATED_AT: 2026-11-30 10:42:18.172719
+  RECORD_USER_ID: null
+  RECORD_DT: 2026-11-30 10:42:26.358472
+  ACTION_TYPE: null
+  APPROVE_FLAG: 0
+--- row 4
+  ID: 8
+  GROUP_ID: 3
+  RULE_NAME: Deep-nested compliance check
+  SOURCE_TYPE: BUILDER
+  SOURCE_JSON: {"ruleName":"Deep-nested compliance check","flow":"TRANSFER_TRANSACTION","agendaGroup":"COMPLIANCE","salience":20,"conditionTree":{"type":"GROUP","operator":"AND","children":[{"type":"GROUP","operator":"OR","children":[{"type":"GROUP","operator":"AND","children":[{"type":"GROUP","operator":"OR","children":[{"type":"CONDITION","field":"transaction.amount","operator":">","value":5000},{"type":"CONDITION","field":"transaction.currency","operator":"==","value":"USD"}]},{"type":"CONDITION","field":"product.drRes","operator":"==","value":1}]},{"type":"CONDITION","field":"transaction.dailyTxnCount","operator":">=","value":10}]},{"type":"GROUP","operator":"OR","children":[{"type":"CONDITION","field":"userLimit.limit","operator":">=","value":100000},{"type":"GROUP","operator":"AND","children":[{"type":"CONDITION","field":"transaction.amount","operator":">","valueField":"userLimit.limit"},{"type":"CONDITION","field":"transaction.dailyTxnCount","operator":">=","value":5}]}]}]},"then":{"decision":"block","message":"Blocked: deep-nested compliance condition met"}}
+  DRL_TEXT: package com.example.droolspoc.model;
+
+global leads.ruleengine.core.context.RuleResult result;
+
+rule "TRANSFER_TRANSACTION.COMPLIANCE::Deep-nested compliance check"
+    agenda-group "COMPLIANCE"
+    salience 20
+    when
+        $ctx : com.example.droolspoc.model.ValidationContext(
+            ((((transaction.amount > 5000 || transaction.currency == "USD") && product.drRes == 1) || transaction.dailyTxnCount >= 10) && (userLimit.limit >= 100000 || (transaction.amount > userLimit.limit && transaction.dailyTxnCount >= 5)))
+        )
+    then
+        result.block("Blocked: deep-nested compliance condition met");
+end
+  VERSION_NO: 2
+  STATUS: INACTIVE
+  ACTIVE: 0
+  CREATED_BY: farhat
+  UPDATED_AT: 2026-10-15 19:56:19.657208
+  RECORD_USER_ID: null
+  RECORD_DT: 2026-10-15 19:56:58.197343
+  ACTION_TYPE: null
+  APPROVE_FLAG: 0
+--- row 5
+  ID: 9
+  GROUP_ID: 4
+  RULE_NAME: Block loan below credit-score threshold
+  SOURCE_TYPE: BUILDER
+  SOURCE_JSON: {"ruleName":"Block loan below credit-score threshold","flow":"LOAN_APPLICATION","agendaGroup":"LOAN","salience":10,"conditionTree":{"type":"GROUP","operator":"AND","children":[{"type":"CONDITION","field":"customer.creditScore","operator":"<","value":600}]},"then":{"decision":"block","message":"Blocked: credit score below 600"}}
+  DRL_TEXT: package com.example.droolspoc.model;
+
+global leads.ruleengine.core.context.RuleResult result;
+
+rule "LOAN_APPLICATION.LOAN::Block loan below credit-score threshold"
+    agenda-group "LOAN"
+    salience 10
+    when
+        $ctx : com.example.droolspoc.model.LoanValidationContext(
+            (customer.creditScore < 600)
+        )
+    then
+        result.block("Blocked: credit score below 600");
+end
+  VERSION_NO: 2
+  STATUS: ACTIVE
+  ACTIVE: 1
+  CREATED_BY: farhat
+  UPDATED_AT: 2026-10-14 18:16:02.061276
+  RECORD_USER_ID: null
+  RECORD_DT: 2026-10-15 17:15:34.688558
+  ACTION_TYPE: null
+  APPROVE_FLAG: 0
+--- row 6
+  ID: 10
+  GROUP_ID: 5
+  RULE_NAME: Block closure with outstanding balance
+  SOURCE_TYPE: BUILDER
+  SOURCE_JSON: {"ruleName":"Block closure with outstanding balance","flow":"ACCOUNT_CLOSURE","agendaGroup":"CLOSURE","salience":10,"conditionTree":{"type":"GROUP","operator":"AND","children":[{"type":"CONDITION","field":"account.balance","operator":">","value":0}]},"then":{"decision":"block","message":"Blocked: account has an outstanding balance"}}
+  DRL_TEXT: package com.example.droolspoc.model;
+
+global leads.ruleengine.core.context.RuleResult result;
+
+rule "ACCOUNT_CLOSURE.CLOSURE::Block closure with outstanding balance"
+    agenda-group "CLOSURE"
+    salience 10
+    when
+        $ctx : com.example.droolspoc.model.ClosureValidationContext(
+            (account.balance > 0)
+        )
+    then
+        result.block("Blocked: account has an outstanding balance");
+end
+  VERSION_NO: 2
+  STATUS: ACTIVE
+  ACTIVE: 1
+  CREATED_BY: farhat
+  UPDATED_AT: 2026-10-14 18:16:02.507866
+  RECORD_USER_ID: null
+  RECORD_DT: 2026-10-15 17:15:34.688558
+  ACTION_TYPE: null
+  APPROVE_FLAG: 0
+--- row 7
+  ID: 11
+  GROUP_ID: 6
+  RULE_NAME: Closure compliance - dormant review
+  SOURCE_TYPE: BUILDER
+  SOURCE_JSON: {"ruleName":"Closure compliance - dormant review","flow":"ACCOUNT_CLOSURE","agendaGroup":"COMPLIANCE","salience":20,"conditionTree":{"type":"GROUP","operator":"AND","children":[{"type":"CONDITION","field":"account.status","operator":"==","value":"DORMANT"}]},"then":{"decision":"block","message":"Blocked: dormant account closure needs compliance review"}}
+  DRL_TEXT: package com.example.droolspoc.model;
+
+global leads.ruleengine.core.context.RuleResult result;
+
+rule "ACCOUNT_CLOSURE.COMPLIANCE::Closure compliance - dormant review"
+    agenda-group "COMPLIANCE"
+    salience 20
+    when
+        $ctx : com.example.droolspoc.model.ClosureValidationContext(
+            (account.status == "DORMANT")
+        )
+    then
+        result.block("Blocked: dormant account closure needs compliance review");
+end
+  VERSION_NO: 2
+  STATUS: ACTIVE
+  ACTIVE: 1
+  CREATED_BY: farhat
+  UPDATED_AT: 2026-10-14 18:16:02.961664
+  RECORD_USER_ID: null
+  RECORD_DT: 2026-10-15 17:15:34.688558
+  ACTION_TYPE: null
+  APPROVE_FLAG: 0
+--- row 8
+  ID: 12
+  GROUP_ID: 6
+  RULE_NAME: Closure compliance - frozen block
+  SOURCE_TYPE: BUILDER
+  SOURCE_JSON: {"ruleName":"Closure compliance - frozen block","flow":"ACCOUNT_CLOSURE","agendaGroup":"COMPLIANCE","salience":20,"conditionTree":{"type":"GROUP","operator":"AND","children":[{"type":"CONDITION","field":"account.status","operator":"==","value":"FROZEN"}]},"then":{"decision":"block","message":"Blocked: a frozen account cannot be closed"}}
+  DRL_TEXT: package com.example.droolspoc.model;
+
+global leads.ruleengine.core.context.RuleResult result;
+
+rule "ACCOUNT_CLOSURE.COMPLIANCE::Closure compliance - frozen block"
+    agenda-group "COMPLIANCE"
+    salience 20
+    when
+        $ctx : com.example.droolspoc.model.ClosureValidationContext(
+            (account.status == "FROZEN")
+        )
+    then
+        result.block("Blocked: a frozen account cannot be closed");
+end
+  VERSION_NO: 2
+  STATUS: ACTIVE
+  ACTIVE: 1
+  CREATED_BY: farhat
+  UPDATED_AT: 2026-10-14 18:16:03.425913
+  RECORD_USER_ID: null
+  RECORD_DT: 2026-10-15 17:15:34.688558
+  ACTION_TYPE: null
+  APPROVE_FLAG: 0
+--- row 9
+  ID: 18
+  GROUP_ID: 8
+  RULE_NAME: bd restrict
+  SOURCE_TYPE: BUILDER
+  SOURCE_JSON: {"ruleName":"bd restrict","flow":"TRANSFER_TRANSACTION","agendaGroup":"BADACTOR","salience":10,"conditionTree":{"type":"GROUP","operator":"AND","children":[{"type":"CONDITION","field":"transaction.country","operator":"==","value":"BD"}]},"then":{"decision":"block","message":"bd restrict"}}
+  DRL_TEXT: package com.example.droolspoc.model;
+
+global leads.ruleengine.core.context.RuleResult result;
+
+rule "TRANSFER_TRANSACTION.BADACTOR::bd restrict"
+    agenda-group "BADACTOR"
+    salience 10
+    when
+        $ctx : com.example.droolspoc.model.ValidationContext(
+            (transaction.country == "BD")
+        )
+    then
+        result.block("bd restrict");
+end
+  VERSION_NO: 4
+  STATUS: INACTIVE
+  ACTIVE: 0
+  CREATED_BY: saikat1
+  UPDATED_AT: 2026-11-15 12:16:54.165209
+  RECORD_USER_ID: saikat1
+  RECORD_DT: 2026-11-15 12:17:26.625348
+  ACTION_TYPE: 0
+  APPROVE_FLAG: 1
+(9 rows)
+
+===== RULE_FLOW_LOOKUP exists? =====
+(0 rows)
+
+===== COLUMNS =====
+--- row 1
+  TABLE_NAME: RULE_DEFINITION
+  COLUMN_NAME: ID
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: N
+--- row 2
+  TABLE_NAME: RULE_DEFINITION
+  COLUMN_NAME: GROUP_ID
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: N
+--- row 3
+  TABLE_NAME: RULE_DEFINITION
+  COLUMN_NAME: RULE_NAME
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 255
+  NULLABLE: N
+--- row 4
+  TABLE_NAME: RULE_DEFINITION
+  COLUMN_NAME: SOURCE_TYPE
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 20
+  NULLABLE: N
+--- row 5
+  TABLE_NAME: RULE_DEFINITION
+  COLUMN_NAME: SOURCE_JSON
+  DATA_TYPE: CLOB
+  DATA_LENGTH: 4000
+  NULLABLE: Y
+--- row 6
+  TABLE_NAME: RULE_DEFINITION
+  COLUMN_NAME: DRL_TEXT
+  DATA_TYPE: CLOB
+  DATA_LENGTH: 4000
+  NULLABLE: N
+--- row 7
+  TABLE_NAME: RULE_DEFINITION
+  COLUMN_NAME: VERSION_NO
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: N
+--- row 8
+  TABLE_NAME: RULE_DEFINITION
+  COLUMN_NAME: STATUS
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 20
+  NULLABLE: N
+--- row 9
+  TABLE_NAME: RULE_DEFINITION
+  COLUMN_NAME: ACTIVE
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: N
+--- row 10
+  TABLE_NAME: RULE_DEFINITION
+  COLUMN_NAME: CREATED_BY
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 100
+  NULLABLE: Y
+--- row 11
+  TABLE_NAME: RULE_DEFINITION
+  COLUMN_NAME: UPDATED_AT
+  DATA_TYPE: TIMESTAMP(6)
+  DATA_LENGTH: 11
+  NULLABLE: N
+--- row 12
+  TABLE_NAME: RULE_DEFINITION
+  COLUMN_NAME: RECORD_USER_ID
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 1020
+  NULLABLE: Y
+--- row 13
+  TABLE_NAME: RULE_DEFINITION
+  COLUMN_NAME: RECORD_DT
+  DATA_TYPE: TIMESTAMP(6)
+  DATA_LENGTH: 11
+  NULLABLE: Y
+--- row 14
+  TABLE_NAME: RULE_DEFINITION
+  COLUMN_NAME: ACTION_TYPE
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: Y
+--- row 15
+  TABLE_NAME: RULE_DEFINITION
+  COLUMN_NAME: APPROVE_FLAG
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: Y
+--- row 16
+  TABLE_NAME: RULE_FIELD_CATALOG
+  COLUMN_NAME: ID
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: N
+--- row 17
+  TABLE_NAME: RULE_FIELD_CATALOG
+  COLUMN_NAME: FLOW_ID
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: Y
+--- row 18
+  TABLE_NAME: RULE_FIELD_CATALOG
+  COLUMN_NAME: FIELD_KEY
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 200
+  NULLABLE: N
+--- row 19
+  TABLE_NAME: RULE_FIELD_CATALOG
+  COLUMN_NAME: LABEL
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 200
+  NULLABLE: N
+--- row 20
+  TABLE_NAME: RULE_FIELD_CATALOG
+  COLUMN_NAME: DATA_TYPE
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 20
+  NULLABLE: N
+--- row 21
+  TABLE_NAME: RULE_FIELD_CATALOG
+  COLUMN_NAME: DRL_PATH
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 300
+  NULLABLE: N
+--- row 22
+  TABLE_NAME: RULE_FIELD_CATALOG
+  COLUMN_NAME: ALLOWED_OPS
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 200
+  NULLABLE: N
+--- row 23
+  TABLE_NAME: RULE_FIELD_CATALOG
+  COLUMN_NAME: ALLOWED_VALUES
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 1000
+  NULLABLE: Y
+--- row 24
+  TABLE_NAME: RULE_FLOW
+  COLUMN_NAME: ID
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: N
+--- row 25
+  TABLE_NAME: RULE_FLOW
+  COLUMN_NAME: FLOW_CODE
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 255
+  NULLABLE: N
+--- row 26
+  TABLE_NAME: RULE_FLOW
+  COLUMN_NAME: REQUEST_CLASS
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 500
+  NULLABLE: Y
+--- row 27
+  TABLE_NAME: RULE_FLOW
+  COLUMN_NAME: FACT_TYPE
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 500
+  NULLABLE: N
+--- row 28
+  TABLE_NAME: RULE_FLOW
+  COLUMN_NAME: LABEL
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 255
+  NULLABLE: Y
+--- row 29
+  TABLE_NAME: RULE_FLOW
+  COLUMN_NAME: ACTIVE
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: N
+--- row 30
+  TABLE_NAME: RULE_GROUP
+  COLUMN_NAME: ID
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: N
+--- row 31
+  TABLE_NAME: RULE_GROUP
+  COLUMN_NAME: FLOW_ID
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: Y
+--- row 32
+  TABLE_NAME: RULE_GROUP
+  COLUMN_NAME: GROUP_CODE
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 100
+  NULLABLE: N
+--- row 33
+  TABLE_NAME: RULE_GROUP
+  COLUMN_NAME: ORDER_NO
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: N
+--- row 34
+  TABLE_NAME: RULE_GROUP
+  COLUMN_NAME: ACTIVE
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: N
+--- row 35
+  TABLE_NAME: RULE_GROUP
+  COLUMN_NAME: RECORD_USER_ID
+  DATA_TYPE: VARCHAR2
+  DATA_LENGTH: 1020
+  NULLABLE: Y
+--- row 36
+  TABLE_NAME: RULE_GROUP
+  COLUMN_NAME: RECORD_DT
+  DATA_TYPE: TIMESTAMP(6)
+  DATA_LENGTH: 11
+  NULLABLE: Y
+--- row 37
+  TABLE_NAME: RULE_GROUP
+  COLUMN_NAME: ACTION_TYPE
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: Y
+--- row 38
+  TABLE_NAME: RULE_GROUP
+  COLUMN_NAME: APPROVE_FLAG
+  DATA_TYPE: NUMBER
+  DATA_LENGTH: 22
+  NULLABLE: Y
+(38 rows)
+
+===== CONSTRAINTS =====
+--- row 1
+  TABLE_NAME: RULE_DEFINITION
+  CONSTRAINT_NAME: CK_RULE_DEFINITION_ACTIVE
+  CONSTRAINT_TYPE: C
+  SEARCH_CONDITION_VC: ACTIVE IN (0, 1)
+--- row 2
+  TABLE_NAME: RULE_DEFINITION
+  CONSTRAINT_NAME: CK_RULE_DEFINITION_SRC
+  CONSTRAINT_TYPE: C
+  SEARCH_CONDITION_VC: SOURCE_TYPE IN ('DRL', 'BUILDER')
+--- row 3
+  TABLE_NAME: RULE_DEFINITION
+  CONSTRAINT_NAME: FK_RULE_DEF_GROUP
+  CONSTRAINT_TYPE: R
+  SEARCH_CONDITION_VC: null
+--- row 4
+  TABLE_NAME: RULE_DEFINITION
+  CONSTRAINT_NAME: PK_RULE_DEFINITION
+  CONSTRAINT_TYPE: P
+  SEARCH_CONDITION_VC: null
+--- row 5
+  TABLE_NAME: RULE_DEFINITION
+  CONSTRAINT_NAME: UK_RULE_DEFINITION_NAME
+  CONSTRAINT_TYPE: U
+  SEARCH_CONDITION_VC: null
+--- row 6
+  TABLE_NAME: RULE_FIELD_CATALOG
+  CONSTRAINT_NAME: CK_RULE_FIELD_TYPE
+  CONSTRAINT_TYPE: C
+  SEARCH_CONDITION_VC: DATA_TYPE IN ('NUMBER', 'ENUM', 'BOOLEAN', 'STRING')
+--- row 7
+  TABLE_NAME: RULE_FIELD_CATALOG
+  CONSTRAINT_NAME: FK_RULE_FIELD_FLOW
+  CONSTRAINT_TYPE: R
+  SEARCH_CONDITION_VC: null
+--- row 8
+  TABLE_NAME: RULE_FIELD_CATALOG
+  CONSTRAINT_NAME: PK_RULE_FIELD_CATALOG
+  CONSTRAINT_TYPE: P
+  SEARCH_CONDITION_VC: null
+--- row 9
+  TABLE_NAME: RULE_FIELD_CATALOG
+  CONSTRAINT_NAME: UK_RULE_FIELD
+  CONSTRAINT_TYPE: U
+  SEARCH_CONDITION_VC: null
+--- row 10
+  TABLE_NAME: RULE_FLOW
+  CONSTRAINT_NAME: CK_RULE_FLOW_ACTIVE
+  CONSTRAINT_TYPE: C
+  SEARCH_CONDITION_VC: ACTIVE IN (0, 1)
+--- row 11
+  TABLE_NAME: RULE_FLOW
+  CONSTRAINT_NAME: PK_RULE_FLOW
+  CONSTRAINT_TYPE: P
+  SEARCH_CONDITION_VC: null
+--- row 12
+  TABLE_NAME: RULE_FLOW
+  CONSTRAINT_NAME: UK_RULE_FLOW_CODE
+  CONSTRAINT_TYPE: U
+  SEARCH_CONDITION_VC: null
+--- row 13
+  TABLE_NAME: RULE_FLOW
+  CONSTRAINT_NAME: UK_RULE_FLOW_REQUEST
+  CONSTRAINT_TYPE: U
+  SEARCH_CONDITION_VC: null
+--- row 14
+  TABLE_NAME: RULE_GROUP
+  CONSTRAINT_NAME: CK_RULE_GROUP_ACTIVE
+  CONSTRAINT_TYPE: C
+  SEARCH_CONDITION_VC: ACTIVE IN (0, 1)
+--- row 15
+  TABLE_NAME: RULE_GROUP
+  CONSTRAINT_NAME: FK_RULE_GROUP_FLOW
+  CONSTRAINT_TYPE: R
+  SEARCH_CONDITION_VC: null
+--- row 16
+  TABLE_NAME: RULE_GROUP
+  CONSTRAINT_NAME: PK_RULE_GROUP
+  CONSTRAINT_TYPE: P
+  SEARCH_CONDITION_VC: null
+--- row 17
+  TABLE_NAME: RULE_GROUP
+  CONSTRAINT_NAME: UK_RULE_GROUP
+  CONSTRAINT_TYPE: U
+  SEARCH_CONDITION_VC: null
+(17 rows)
+
+===== SEQUENCES =====
+--- row 1
+  SEQUENCE_NAME: RULE_DEFINITION_SEQ
+  LAST_NUMBER: 19
+--- row 2
+  SEQUENCE_NAME: RULE_FIELD_CATALOG_SEQ
+  LAST_NUMBER: 13
+--- row 3
+  SEQUENCE_NAME: RULE_FLOW_SEQ
+  LAST_NUMBER: 4
+--- row 4
+  SEQUENCE_NAME: RULE_GROUP_SEQ
+  LAST_NUMBER: 10
+(4 rows)
+
+===== DONE =====

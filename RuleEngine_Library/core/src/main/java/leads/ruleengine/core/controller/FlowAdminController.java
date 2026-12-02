@@ -53,8 +53,9 @@ public class FlowAdminController {
     }
 
     /**
-     * What a flow's active rules read right now - roots, field keys, known roots and whether usage
-     * was proven ({@code complete}). Shows the real analysis even when the feature is switched off.
+     * What a flow's active rules read right now - roots, field keys, known roots (the flow's lookup and
+     * provided keys) and whether usage was proven ({@code complete}). Diagnostic: lookups whose key is not
+     * in {@code roots} are skipped at request time (with {@code rule-engine.lookups.skip-unused} on).
      */
     @GetMapping("/flows/{flowCode}/required-data")
     public RequiredData requiredData(@PathVariable String flowCode) {
@@ -151,10 +152,13 @@ public class FlowAdminController {
 
     // ---- Manual reload -------------------------------------------------------------------
 
-    /** Force a routing cache refresh from the DB (rarely needed; every write reloads already). */
+    /**
+     * Full refresh after direct database changes (seed scripts on a running system): lookup registry,
+     * builder DRL, routing and rule base. Every admin write already reloads what it changed.
+     */
     @PostMapping("/flows/reload")
     public ResponseEntity<Void> reload() {
-        flowResolver.reload();
+        flowAdminService.reloadAll();
         return ResponseEntity.ok().build();
     }
 }

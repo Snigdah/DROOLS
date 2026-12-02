@@ -6,19 +6,13 @@ import org.slf4j.LoggerFactory;
 import java.util.Set;
 
 /**
- * What the ACTIVE rules of one flow need - the answer a service reads before building its context.
+ * What the ACTIVE rules of one flow read. Since 4.0.0 used internally to skip lookups no active rule
+ * reads (services no longer call it); also returned by {@code GET /admin/flows/{flowCode}/required-data}.
  *
  * <p>Built by {@code RequiredDataResolver} when rules / groups / flows reload, held in memory, and
  * read per request with no I/O. A service calls {@link #needs(String)} in front of each lookup:</p>
  *
- * <pre>
- * RequiredData need = ruleEngine.requiredData(TransactionRequest.class);   // memory, no DB
- *
- * if (need.needs("userLimit")) {
- *     context.setUserLimit(userLimitRepository.findByUserId(userId));       // repository / service call
- * }
- * </pre>
- *
+  *
  * <p>A <b>root</b> is the first segment of a catalog {@code drl_path}: {@code userLimit!.limit}
  * has root {@code userLimit}. One lookup fills one root.</p>
  *

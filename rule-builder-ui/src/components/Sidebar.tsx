@@ -34,7 +34,7 @@ export default function Sidebar() {
       <div className="sidebar-foot">
         <div><b>POC 1 · DRL</b></div>
         <div>com.example.droolspoc</div>
-        <div style={{ marginTop: 6 }}>Engine v0.0.5 · Drools 10.2</div>
+        <div style={{ marginTop: 6 }}>rule-engine 4.2.0 · Drools 10.2</div>
       </div>
     </aside>
   )

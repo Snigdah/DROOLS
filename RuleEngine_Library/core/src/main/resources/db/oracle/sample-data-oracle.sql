@@ -1,140 +1,126 @@
 -- =============================================================================
---  Rule Engine library - SAMPLE / DEMO data (Oracle)
+--  Rule Engine library 4.2.0 - SAMPLE / DEMO data (Oracle)
 -- =============================================================================
---  Illustrative rows for the design walkthrough: 3 request types, 4 rules
---  (2 shared in COMMON), and 7 catalog fields. Values use the Centrino demo
---  package (com.leads.admin.ruleenginepoc). Run AFTER schema-oracle.sql.
+--  The example used in the 4.0.0 library design document: two flows (transfer and
+--  loan), their agenda groups, lookup rows, a provided row, catalog fields and three builder rules.
+--  Classes use the demo package com.leads.transfer. Run AFTER schema-oracle.sql.
 --
---  This is NOT production data - it shows how the four tables relate.
---  Run in SQL*Plus / SQLcl. PKs use the sequences so nothing collides later.
+--  NOT production data. Each service ships its own seed script with its own classes.
+--  Every class named in RULE_FLOW_LOOKUP must exist in the service, or the library
+--  refuses to start (it lists every invalid row).
+--
+--  DRL_TEXT of builder rules: the library regenerates it from SOURCE_JSON at startup,
+--  so a placeholder is enough here.
 -- =============================================================================
 SET DEFINE OFF;
 SET SQLBLANKLINES ON;
 
--- ---- REQUEST_FLOW_MAP : request class -> flow -------------------------------
-INSERT INTO REQUEST_FLOW_MAP (ID, REQUEST_TYPE, FLOW_NAME) VALUES
-    (REQUEST_FLOW_MAP_SEQ.NEXTVAL, 'com.leads.admin.ruleenginepoc.dto.TransactionRequest', 'TRANSFER_TRANSACTION');
-INSERT INTO REQUEST_FLOW_MAP (ID, REQUEST_TYPE, FLOW_NAME) VALUES
-    (REQUEST_FLOW_MAP_SEQ.NEXTVAL, 'com.leads.admin.ruleenginepoc.dto.LoanRequest', 'LOAN_APPLICATION');
-INSERT INTO REQUEST_FLOW_MAP (ID, REQUEST_TYPE, FLOW_NAME) VALUES
-    (REQUEST_FLOW_MAP_SEQ.NEXTVAL, 'com.leads.admin.ruleenginepoc.dto.AccountCloseRequest', 'ACCOUNT_CLOSURE');
+-- ---- RULE_FLOW --------------------------------------------------------------
+INSERT INTO RULE_FLOW (ID, FLOW_CODE, REQUEST_CLASS, FACT_TYPE, LABEL, ACTIVE) VALUES
+    (1, 'TRANSFER_TRANSACTION', 'com.leads.transfer.dto.TransactionRequest', NULL, 'Transfer Transaction', 1);
+INSERT INTO RULE_FLOW (ID, FLOW_CODE, REQUEST_CLASS, FACT_TYPE, LABEL, ACTIVE) VALUES
+    (2, 'LOAN_APPLICATION', 'com.leads.transfer.dto.LoanRequest', NULL, 'Loan Application', 1);
 
--- ---- FLOW_GROUP : every flow runs COMMON first, then its own group ----------
-INSERT INTO FLOW_GROUP (ID, FLOW_NAME, AGENDA_GROUP, ORDER_NO, FACT_TYPE) VALUES (FLOW_GROUP_SEQ.NEXTVAL, 'TRANSFER_TRANSACTION', 'COMMON', 1, 'com.leads.admin.ruleenginepoc.model.ValidationContext');
-INSERT INTO FLOW_GROUP (ID, FLOW_NAME, AGENDA_GROUP, ORDER_NO, FACT_TYPE) VALUES (FLOW_GROUP_SEQ.NEXTVAL, 'TRANSFER_TRANSACTION', 'TRANSFER', 2, 'com.leads.admin.ruleenginepoc.model.ValidationContext');
-INSERT INTO FLOW_GROUP (ID, FLOW_NAME, AGENDA_GROUP, ORDER_NO, FACT_TYPE) VALUES (FLOW_GROUP_SEQ.NEXTVAL, 'LOAN_APPLICATION', 'COMMON', 1, 'com.leads.admin.ruleenginepoc.model.LoanValidationContext');
-INSERT INTO FLOW_GROUP (ID, FLOW_NAME, AGENDA_GROUP, ORDER_NO, FACT_TYPE) VALUES (FLOW_GROUP_SEQ.NEXTVAL, 'LOAN_APPLICATION', 'LOAN', 2, 'com.leads.admin.ruleenginepoc.model.LoanValidationContext');
-INSERT INTO FLOW_GROUP (ID, FLOW_NAME, AGENDA_GROUP, ORDER_NO, FACT_TYPE) VALUES (FLOW_GROUP_SEQ.NEXTVAL, 'ACCOUNT_CLOSURE', 'COMMON', 1, 'com.leads.admin.ruleenginepoc.model.ClosureValidationContext');
-INSERT INTO FLOW_GROUP (ID, FLOW_NAME, AGENDA_GROUP, ORDER_NO, FACT_TYPE) VALUES (FLOW_GROUP_SEQ.NEXTVAL, 'ACCOUNT_CLOSURE', 'CLOSURE', 2, 'com.leads.admin.ruleenginepoc.model.ClosureValidationContext');
+-- ---- RULE_GROUP -------------------------------------------------------------
+INSERT INTO RULE_GROUP (ID, FLOW_ID, GROUP_CODE, ORDER_NO, ACTIVE) VALUES (1, NULL, 'COMMON', 1, 1);
+INSERT INTO RULE_GROUP (ID, FLOW_ID, GROUP_CODE, ORDER_NO, ACTIVE) VALUES (2, 1, 'TRANSFER', 2, 1);
+INSERT INTO RULE_GROUP (ID, FLOW_ID, GROUP_CODE, ORDER_NO, ACTIVE) VALUES (3, 1, 'COMPLIANCE', 3, 1);
+INSERT INTO RULE_GROUP (ID, FLOW_ID, GROUP_CODE, ORDER_NO, ACTIVE) VALUES (4, 2, 'LOAN', 2, 1);
 
--- ---- RULE_FIELD_CATALOG : builder palette (COMMON shows in every flow) ------
-INSERT INTO RULE_FIELD_CATALOG (ID, FIELD_KEY, FLOW_NAME, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
-    (RULE_FIELD_CATALOG_SEQ.NEXTVAL, 'user.kycVerified', 'COMMON', 'KYC Verified', 'BOOLEAN', 'user.kycVerified', '==', 'Yes (true), No (false)');
-INSERT INTO RULE_FIELD_CATALOG (ID, FIELD_KEY, FLOW_NAME, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
-    (RULE_FIELD_CATALOG_SEQ.NEXTVAL, 'transaction.amount', 'TRANSFER_TRANSACTION', 'Transaction Amount', 'NUMBER', 'transaction.amount', '>,<,>=,<=,==', NULL);
-INSERT INTO RULE_FIELD_CATALOG (ID, FIELD_KEY, FLOW_NAME, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
-    (RULE_FIELD_CATALOG_SEQ.NEXTVAL, 'transaction.currency', 'TRANSFER_TRANSACTION', 'Currency', 'ENUM', 'transaction.currency', '==,!=', 'BDT,USD,EUR,GBP');
-INSERT INTO RULE_FIELD_CATALOG (ID, FIELD_KEY, FLOW_NAME, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
-    (RULE_FIELD_CATALOG_SEQ.NEXTVAL, 'product.drRes', 'TRANSFER_TRANSACTION', 'Debit Restricted', 'BOOLEAN', 'product.drRes', '==', 'Yes (1), No (0)');
-INSERT INTO RULE_FIELD_CATALOG (ID, FIELD_KEY, FLOW_NAME, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
-    (RULE_FIELD_CATALOG_SEQ.NEXTVAL, 'userLimit.limit', 'TRANSFER_TRANSACTION', 'User Limit', 'NUMBER', 'userLimit.limit', '>,<,>=,<=', NULL);
-INSERT INTO RULE_FIELD_CATALOG (ID, FIELD_KEY, FLOW_NAME, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
-    (RULE_FIELD_CATALOG_SEQ.NEXTVAL, 'loan.amount', 'LOAN_APPLICATION', 'Loan Amount', 'NUMBER', 'loan.amount', '>,<,>=,<=', NULL);
-INSERT INTO RULE_FIELD_CATALOG (ID, FIELD_KEY, FLOW_NAME, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
-    (RULE_FIELD_CATALOG_SEQ.NEXTVAL, 'customer.creditScore', 'LOAN_APPLICATION', 'Credit Score', 'NUMBER', 'customer.creditScore', '>,<,>=,<=', NULL);
+-- ---- RULE_FLOW_LOOKUP : how each flow's context map is built -----------------
+--  Rows 5/6: one service, two methods returning the same type, kept apart by TARGET_NAME.
+--  Rows 2/7: one service, two methods taking the same DTO, kept apart by METHOD_NAME.
+--  Rows 2/9: the same lookup used by two flows - one row per flow.
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, TARGET_NAME) VALUES
+    (1, 1, 'com.leads.transfer.lookup.TransactionLookupService', 'transaction', 'transaction');
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, TARGET_NAME) VALUES
+    (2, 1, 'com.leads.transfer.lookup.UserLookupService', 'user', 'user');
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, TARGET_NAME) VALUES
+    (3, 1, 'com.leads.transfer.lookup.LimitLookupService', 'userLimit', 'userLimit');
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, TARGET_NAME) VALUES
+    (4, 1, 'com.leads.transfer.lookup.ProductLookupService', 'product', 'product');
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, TARGET_NAME) VALUES
+    (5, 1, 'com.leads.transfer.lookup.AccountLookupService', 'sourceAccount', 'sourceAccount');
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, TARGET_NAME) VALUES
+    (6, 1, 'com.leads.transfer.lookup.AccountLookupService', 'destinationAccount', 'destinationAccount');
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, TARGET_NAME) VALUES
+    (7, 1, 'com.leads.transfer.lookup.UserLookupService', 'userKyc', 'userKyc');
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, TARGET_NAME) VALUES
+    (8, 2, 'com.leads.transfer.lookup.LoanLookupService', 'loan', 'loan');
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, TARGET_NAME) VALUES
+    (9, 2, 'com.leads.transfer.lookup.UserLookupService', 'user', 'user');
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, TARGET_NAME) VALUES
+    (10, 2, 'com.leads.transfer.lookup.CustomerLookupService', 'customer', 'customer');
+--  Row 11: a method with two simple parameters and no DTO (4.2): fee(String currency, BigDecimal amount).
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, TARGET_NAME) VALUES
+    (11, 1, 'com.leads.transfer.lookup.FeeLookupService', 'fee', 'fee');
 
--- ---- RULE_DEFINITION : 4 rules (101 & 103 are shared, both in COMMON) -------
+-- ---- RULE_FLOW_LOOKUP_PARAM : the parameters of each lookup method (4.2) -----
+--  SOURCE_PROPERTY NULL = DTO mode (new PARAM_TYPE, same-named request properties copied).
+--  SOURCE_PROPERTY set  = value mode (that request property's value is passed as it is).
+INSERT INTO RULE_FLOW_LOOKUP_PARAM (ID, LOOKUP_ID, PARAM_POSITION, PARAM_TYPE, SOURCE_PROPERTY) VALUES (1, 1, 1, 'com.leads.transfer.lookup.dto.Transaction', NULL);
+INSERT INTO RULE_FLOW_LOOKUP_PARAM (ID, LOOKUP_ID, PARAM_POSITION, PARAM_TYPE, SOURCE_PROPERTY) VALUES (2, 2, 1, 'com.leads.transfer.lookup.dto.GetUser', NULL);
+INSERT INTO RULE_FLOW_LOOKUP_PARAM (ID, LOOKUP_ID, PARAM_POSITION, PARAM_TYPE, SOURCE_PROPERTY) VALUES (3, 3, 1, 'com.leads.transfer.lookup.dto.GetUserLimit', NULL);
+INSERT INTO RULE_FLOW_LOOKUP_PARAM (ID, LOOKUP_ID, PARAM_POSITION, PARAM_TYPE, SOURCE_PROPERTY) VALUES (4, 4, 1, 'com.leads.transfer.lookup.dto.GetProduct', NULL);
+INSERT INTO RULE_FLOW_LOOKUP_PARAM (ID, LOOKUP_ID, PARAM_POSITION, PARAM_TYPE, SOURCE_PROPERTY) VALUES (5, 5, 1, 'com.leads.transfer.lookup.dto.GetSourceAccount', NULL);
+INSERT INTO RULE_FLOW_LOOKUP_PARAM (ID, LOOKUP_ID, PARAM_POSITION, PARAM_TYPE, SOURCE_PROPERTY) VALUES (6, 6, 1, 'com.leads.transfer.lookup.dto.GetDestinationAccount', NULL);
+INSERT INTO RULE_FLOW_LOOKUP_PARAM (ID, LOOKUP_ID, PARAM_POSITION, PARAM_TYPE, SOURCE_PROPERTY) VALUES (7, 7, 1, 'com.leads.transfer.lookup.dto.GetUser', NULL);
+INSERT INTO RULE_FLOW_LOOKUP_PARAM (ID, LOOKUP_ID, PARAM_POSITION, PARAM_TYPE, SOURCE_PROPERTY) VALUES (8, 8, 1, 'com.leads.transfer.lookup.dto.Loan', NULL);
+INSERT INTO RULE_FLOW_LOOKUP_PARAM (ID, LOOKUP_ID, PARAM_POSITION, PARAM_TYPE, SOURCE_PROPERTY) VALUES (9, 9, 1, 'com.leads.transfer.lookup.dto.GetUser', NULL);
+INSERT INTO RULE_FLOW_LOOKUP_PARAM (ID, LOOKUP_ID, PARAM_POSITION, PARAM_TYPE, SOURCE_PROPERTY) VALUES (10, 10, 1, 'com.leads.transfer.lookup.dto.GetCustomer', NULL);
+INSERT INTO RULE_FLOW_LOOKUP_PARAM (ID, LOOKUP_ID, PARAM_POSITION, PARAM_TYPE, SOURCE_PROPERTY) VALUES (11, 11, 1, 'java.lang.String', 'currency');
+INSERT INTO RULE_FLOW_LOOKUP_PARAM (ID, LOOKUP_ID, PARAM_POSITION, PARAM_TYPE, SOURCE_PROPERTY) VALUES (12, 11, 2, 'java.math.BigDecimal', 'amount');
 
--- Rule 101 - Block blocked user (COMMON, hand-written DRL: uses eval + a global) --
-INSERT INTO RULE_DEFINITION (ID, RULE_NAME, AGENDA_GROUP, SOURCE_TYPE, SOURCE_JSON, DRL_TEXT, VERSION_NO, STATUS, ACTIVE, CREATED_BY, UPDATED_AT)
-VALUES (RULE_DEFINITION_SEQ.NEXTVAL, 'Block transaction for a blocked user', 'COMMON', 'DRL', NULL,
-'package com.leads.admin.ruleenginepoc.rules;
+-- ---- RULE_FLOW_PROVIDED : values the caller passes (no method) --------------
+--  The transfer service computes an FxQuote and calls execute(request, Map.of("fxQuote", quote)).
+INSERT INTO RULE_FLOW_PROVIDED (ID, FLOW_ID, TARGET_NAME, PROVIDED_TYPE) VALUES
+    (1, 1, 'fxQuote', 'com.leads.transfer.pricing.FxQuote');
 
-import com.leads.admin.ruleenginepoc.model.ValidationContext;
-import com.leads.admin.ruleenginepoc.reference.BlockedUsers;
+-- ---- RULE_FIELD_CATALOG : first DRL_PATH segment = a TARGET_NAME of the flow --
+INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
+    (1, NULL, 'user.kycVerified', 'KYC Verified', 'BOOLEAN', 'user!.kycVerified', '==', 'Yes (true), No (false)');
+INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
+    (2, 1, 'transaction.amount', 'Transaction Amount', 'NUMBER', 'transaction.amount', '>,<,>=,<=,==', NULL);
+INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
+    (3, 1, 'transaction.currency', 'Currency', 'ENUM', 'transaction.currency', '==,!=', 'BDT,USD,EUR,GBP');
+INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
+    (4, 1, 'userLimit.limit', 'User Limit', 'NUMBER', 'userLimit!.limit', '>,<,>=,<=', NULL);
+INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
+    (5, 1, 'product.drRes', 'Debit Restricted', 'BOOLEAN', 'product!.drRes', '==', 'Yes (1), No (0)');
+INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
+    (6, 1, 'sourceAccount.balance', 'Source Balance', 'NUMBER', 'sourceAccount!.balance', '>,<,>=,<=', NULL);
+INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
+    (7, 1, 'destinationAccount.status', 'Destination Status', 'ENUM', 'destinationAccount!.status', '==,!=', 'ACTIVE,FROZEN,CLOSED');
+INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
+    (8, 2, 'customer.creditScore', 'Credit Score', 'NUMBER', 'customer!.creditScore', '>,<,>=,<=', NULL);
+INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
+    (9, 2, 'loan.amount', 'Loan Amount', 'NUMBER', 'loan.amount', '>,<,>=,<=', NULL);
+INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES
+    (10, 1, 'fxQuote.spread', 'FX Spread', 'NUMBER', 'fxQuote!.spread', '>,<,>=,<=', NULL);
 
-global leads.ruleengine.core.context.GlobalContext globalContext;
+-- ---- RULE_DEFINITION : builder rules (DRL_TEXT regenerated at startup) -------
+INSERT INTO RULE_DEFINITION (ID, GROUP_ID, RULE_NAME, SOURCE_TYPE, SOURCE_JSON, DRL_TEXT, VERSION_NO, STATUS, ACTIVE, CREATED_BY, UPDATED_AT)
+VALUES (10, 2, 'Block over-limit debit-restricted BDT transaction', 'BUILDER',
+'{"ruleName":"Block over-limit debit-restricted BDT transaction","flow":"TRANSFER_TRANSACTION","agendaGroup":"TRANSFER","salience":10,"conditionTree":{"type":"GROUP","operator":"AND","children":[{"type":"CONDITION","field":"transaction.currency","operator":"==","value":"BDT"},{"type":"CONDITION","field":"product.drRes","operator":"==","value":1},{"type":"CONDITION","field":"transaction.amount","operator":">","valueField":"userLimit.limit"}]},"then":{"decision":"block","message":"Blocked: amount exceeds limit on a debit-restricted BDT account"}}',
+'// regenerated from SOURCE_JSON at startup', 1, 'ACTIVE', 1, 'system', SYSTIMESTAMP);
 
-rule "Block transaction for a blocked user"
-    agenda-group "COMMON"
-    salience 100
-    when
-        $ctx : ValidationContext()
-        eval(globalContext.get(BlockedUsers.class).isBlocked($ctx.getTransaction().getUserId()))
-    then
-        $ctx.setValid(false);
-        $ctx.setPermissionDenied(true);
-        $ctx.setValidationMessage("Blocked: user is blocked");
-        drools.halt();
-end',
-1, 'ACTIVE', 1, 'system', SYSTIMESTAMP);
+INSERT INTO RULE_DEFINITION (ID, GROUP_ID, RULE_NAME, SOURCE_TYPE, SOURCE_JSON, DRL_TEXT, VERSION_NO, STATUS, ACTIVE, CREATED_BY, UPDATED_AT)
+VALUES (11, 3, 'Block transfer to a frozen account', 'BUILDER',
+'{"ruleName":"Block transfer to a frozen account","flow":"TRANSFER_TRANSACTION","agendaGroup":"COMPLIANCE","salience":10,"conditionTree":{"type":"CONDITION","field":"destinationAccount.status","operator":"==","value":"FROZEN"},"then":{"decision":"block","message":"Blocked: destination account is frozen"}}',
+'// regenerated from SOURCE_JSON at startup', 1, 'ACTIVE', 1, 'system', SYSTIMESTAMP);
 
--- Rule 103 - Block if KYC not verified (COMMON, BUILDER) ----------------------
-INSERT INTO RULE_DEFINITION (ID, RULE_NAME, AGENDA_GROUP, SOURCE_TYPE, SOURCE_JSON, DRL_TEXT, VERSION_NO, STATUS, ACTIVE, CREATED_BY, UPDATED_AT)
-VALUES (RULE_DEFINITION_SEQ.NEXTVAL, 'Block if KYC not verified', 'COMMON', 'BUILDER',
-'{"ruleName":"Block if KYC not verified","flow":"TRANSFER_TRANSACTION","agendaGroup":"COMMON","salience":90,"match":"all","conditions":[{"field":"user.kycVerified","operator":"==","value":false}],"then":{"decision":"block","message":"KYC not verified"}}',
-'package com.leads.admin.ruleenginepoc.rules;
+INSERT INTO RULE_DEFINITION (ID, GROUP_ID, RULE_NAME, SOURCE_TYPE, SOURCE_JSON, DRL_TEXT, VERSION_NO, STATUS, ACTIVE, CREATED_BY, UPDATED_AT)
+VALUES (12, 4, 'Block loan below credit-score threshold', 'BUILDER',
+'{"ruleName":"Block loan below credit-score threshold","flow":"LOAN_APPLICATION","agendaGroup":"LOAN","salience":10,"conditionTree":{"type":"CONDITION","field":"customer.creditScore","operator":"<","value":600},"then":{"decision":"block","message":"Blocked: credit score below 600"}}',
+'// regenerated from SOURCE_JSON at startup', 1, 'ACTIVE', 1, 'system', SYSTIMESTAMP);
 
-import com.leads.admin.ruleenginepoc.model.ValidationContext;
-
-rule "Block if KYC not verified"
-    agenda-group "COMMON"
-    salience 90
-    when
-        $ctx : ValidationContext(
-            user.kycVerified == false
-        )
-    then
-        $ctx.setValid(false);
-        $ctx.setPermissionDenied(true);
-        $ctx.setValidationMessage("KYC not verified");
-end',
-1, 'ACTIVE', 1, 'farhat', SYSTIMESTAMP);
-
--- Rule 102 - Over-limit debit-restricted BDT (TRANSFER, BUILDER) --------------
-INSERT INTO RULE_DEFINITION (ID, RULE_NAME, AGENDA_GROUP, SOURCE_TYPE, SOURCE_JSON, DRL_TEXT, VERSION_NO, STATUS, ACTIVE, CREATED_BY, UPDATED_AT)
-VALUES (RULE_DEFINITION_SEQ.NEXTVAL, 'Over-limit debit-restricted BDT', 'TRANSFER', 'BUILDER',
-'{"ruleName":"Over-limit debit-restricted BDT","flow":"TRANSFER_TRANSACTION","agendaGroup":"TRANSFER","salience":10,"match":"all","conditions":[{"field":"transaction.currency","operator":"==","value":"BDT"},{"field":"product.drRes","operator":"==","value":1},{"field":"transaction.amount","operator":">","valueField":"userLimit.limit"}],"then":{"decision":"block","message":"Amount exceeds limit on a debit-restricted BDT account"}}',
-'package com.leads.admin.ruleenginepoc.rules;
-
-import com.leads.admin.ruleenginepoc.model.ValidationContext;
-
-rule "Over-limit debit-restricted BDT"
-    agenda-group "TRANSFER"
-    salience 10
-    when
-        $ctx : ValidationContext(
-            transaction.currency == "BDT",
-            product.drRes == 1,
-            transaction.amount > userLimit.limit
-        )
-    then
-        $ctx.setValid(false);
-        $ctx.setPermissionDenied(true);
-        $ctx.setValidationMessage("Amount exceeds limit on a debit-restricted BDT account");
-end',
-1, 'ACTIVE', 1, 'farhat', SYSTIMESTAMP);
-
--- Rule 104 - Loan exceeds eligibility (LOAN, BUILDER) ------------------------
-INSERT INTO RULE_DEFINITION (ID, RULE_NAME, AGENDA_GROUP, SOURCE_TYPE, SOURCE_JSON, DRL_TEXT, VERSION_NO, STATUS, ACTIVE, CREATED_BY, UPDATED_AT)
-VALUES (RULE_DEFINITION_SEQ.NEXTVAL, 'Loan exceeds eligibility', 'LOAN', 'BUILDER',
-'{"ruleName":"Loan exceeds eligibility","flow":"LOAN_APPLICATION","agendaGroup":"LOAN","salience":10,"match":"all","conditions":[{"field":"customer.creditScore","operator":"<","value":600}],"then":{"decision":"block","message":"Credit score below 600"}}',
-'package com.leads.admin.ruleenginepoc.rules;
-
-import com.leads.admin.ruleenginepoc.model.LoanValidationContext;
-
-rule "Loan exceeds eligibility"
-    agenda-group "LOAN"
-    salience 10
-    when
-        $ctx : LoanValidationContext(
-            customer.creditScore < 600
-        )
-    then
-        $ctx.setValid(false);
-        $ctx.setPermissionDenied(true);
-        $ctx.setValidationMessage("Credit score below 600");
-end',
-1, 'ACTIVE', 1, 'farhat', SYSTIMESTAMP);
+-- move the sequences past the explicit ids above
+DROP SEQUENCE RULE_FLOW_SEQ;          CREATE SEQUENCE RULE_FLOW_SEQ          START WITH 100 INCREMENT BY 1 NOCACHE;
+DROP SEQUENCE RULE_GROUP_SEQ;         CREATE SEQUENCE RULE_GROUP_SEQ         START WITH 100 INCREMENT BY 1 NOCACHE;
+DROP SEQUENCE RULE_FLOW_LOOKUP_SEQ;   CREATE SEQUENCE RULE_FLOW_LOOKUP_SEQ   START WITH 100 INCREMENT BY 1 NOCACHE;
+DROP SEQUENCE RULE_FLOW_LOOKUP_PARAM_SEQ; CREATE SEQUENCE RULE_FLOW_LOOKUP_PARAM_SEQ START WITH 100 INCREMENT BY 1 NOCACHE;
+DROP SEQUENCE RULE_FLOW_PROVIDED_SEQ; CREATE SEQUENCE RULE_FLOW_PROVIDED_SEQ START WITH 100 INCREMENT BY 1 NOCACHE;
+DROP SEQUENCE RULE_FIELD_CATALOG_SEQ; CREATE SEQUENCE RULE_FIELD_CATALOG_SEQ START WITH 100 INCREMENT BY 1 NOCACHE;
+DROP SEQUENCE RULE_DEFINITION_SEQ;    CREATE SEQUENCE RULE_DEFINITION_SEQ    START WITH 100 INCREMENT BY 1 NOCACHE;
 
 COMMIT;

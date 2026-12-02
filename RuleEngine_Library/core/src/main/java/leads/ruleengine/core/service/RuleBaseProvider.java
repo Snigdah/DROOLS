@@ -61,8 +61,9 @@ public class RuleBaseProvider {
 
     @PostConstruct
     public void init() {
-        // builder rules saved by an older library version are regenerated to the RuleResult form first
-        builderDrlUpgrader.upgradeLegacyBuilderRules();
+        // every builder rule is regenerated against the lookup registry first (4.0.0 map form; also
+        // picks up changed lookup return types after a redeploy). The registry is built before this bean.
+        builderDrlUpgrader.regenerateAll();
         reload();
     }
 

@@ -4,11 +4,12 @@ import type { BuilderRuleSpec, ConditionNode, FieldCatalogRow, RulePreviewRespon
 import { api, isGroup } from '../api/ruleEngineApi'
 import type { FlowMeta } from '../data/catalog'
 import { generateDrl, toJson, validate, cleanSpec, fieldLabel, opLabel, valueLabel } from '../lib/drlPreview'
+import type { KeyTypes } from '../lib/drlPreview'
 import { IconCheck, IconClose } from './icons'
 
 type Tab = 'plain' | 'json' | 'drl'
 
-const KEYWORDS = /\b(package|import|global|rule|agenda-group|salience|when|then|end|eval)\b/g
+const KEYWORDS = /\b(package|import|global|rule|agenda-group|salience|when|then|end|eval|this)\b/g
 
 function highlightDrl(src: string): ReactNode[] {
   return src.split('\n').map((line, i) => {
@@ -52,8 +53,8 @@ function PlainNode({ node, fields, top = false }: { node: ConditionNode; fields:
 }
 
 export default function PreviewPanel({
-  spec, fields, flow,
-}: { spec: BuilderRuleSpec; fields: FieldCatalogRow[]; flow: FlowMeta }) {
+  spec, fields, flow, types = {},
+}: { spec: BuilderRuleSpec; fields: FieldCatalogRow[]; flow: FlowMeta; types?: KeyTypes }) {
   const [tab, setTab] = useState<Tab>('plain')
   const [server, setServer] = useState<RulePreviewResponse | null>(null)
   const [offline, setOffline] = useState(false)
@@ -77,7 +78,7 @@ export default function PreviewPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
-  const drlText = server?.drl ?? generateDrl(spec, flow, fields)
+  const drlText = server?.drl ?? generateDrl(spec, flow, fields, types)
 
   // Status bar: client gate first, then the server's real compile verdict.
   let statusOk = clientCheck.valid

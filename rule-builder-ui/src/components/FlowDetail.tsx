@@ -4,12 +4,14 @@ import type { RuleView } from '../api/ruleEngineApi'
 import type { FlowMeta, GroupMeta } from '../data/catalog'
 import { accentOf, groupColor } from '../data/catalog'
 import { IconFlows, IconBack, IconArrow, IconPlus, IconClose, IconLayers, IconTrash } from './icons'
+import ContextPanel from './ContextPanel'
 
-/** Level 2 — one flow: ordered rule groups + flow/group activate & delete. */
+/** Level 2 — one flow: context sources, field catalog, ordered rule groups, flow/group activate & delete. */
 export default function FlowDetail({
-  flow, rules, onBack, onOpenGroup, onAddGroup, onDeleteGroup, onToggleGroup, onToggleFlow, onDeleteFlow,
+  flow, rules, flash, onBack, onOpenGroup, onAddGroup, onDeleteGroup, onToggleGroup, onToggleFlow, onDeleteFlow,
 }: {
   flow: FlowMeta; rules: RuleView[]
+  flash: (m: string) => void
   onBack: () => void
   onOpenGroup: (g: GroupMeta) => void
   onAddGroup: (code: string, shared: boolean) => Promise<void>
@@ -66,7 +68,7 @@ export default function FlowDetail({
           <div className="fl-hero-row">
             <div>
               <div className="fl-htitle">{flow.label}{!flow.active && <span className="fl-hfact" style={{ marginLeft: 8 }}>inactive</span>}</div>
-              <span className="fl-hfact"><span className="faint">routes on</span> {flow.factSimpleName}{flow.requestClass ? <> · <span className="faint">from</span> {flow.requestClass.split('.').pop()}</> : null}</span>
+              <span className="fl-hfact" title={flow.requestClass ?? ''}><span className="faint">request</span> {flow.requestSimpleName} <span className="faint">· ruleEngine.execute(request)</span></span>
             </div>
             <div className="fl-stats">
               <div className="fl-stat"><div className="v">{totalRules}</div><div className="l">Rules</div></div>
@@ -143,8 +145,10 @@ export default function FlowDetail({
               )
             })}
           </div>
-          <p className="grp-note">COMMON is shared across all flows (currently empty — no common rules). It can't be deleted from here because it affects every flow.</p>
+          <p className="grp-note">A shared group (e.g. COMMON) runs for every flow. Builder rules always belong to a flow's own group, so shared groups stay empty; they can't be deleted from here because they affect every flow.</p>
         </div>
+
+        <ContextPanel flowCode={flow.flowCode} flash={flash} />
       </div>
     </>
   )

@@ -6,8 +6,9 @@ import lombok.Setter;
 import java.math.BigDecimal;
 
 /**
- * Transfer input fact (inside {@link ValidationContext}). Input only - the decision result
- * now lives on {@link RuleContext}, where every flow writes it the same way.
+ * Transfer data, context key {@code transaction}. Also the parameter DTO of
+ * {@code TransactionLookupService.transaction(..)}: the rule engine fills it from {@code TransactionRequest}
+ * by property name (every field below has the same name there) and the method returns it.
  */
 @Getter
 @Setter

@@ -1,7 +1,7 @@
 -- =============================================================================
 --  Rule Engine approval POC - REMOVE everything this POC added to the SENTINEL schema
 -- =============================================================================
---  Undoes 01_create.sql and 02_seed.sql, plus the approval records that testing
+--  Undoes 01_create.sql, 02_seed.sql, the 05/07/08 rule scripts and the archived 04/06 upgrades (incl. *_BAK302 backups), plus the approval records that testing
 --  wrote into the shared TREG_* tables. Every DELETE on a shared table is scoped to
 --  FUNCTION_ID 101022 (or to the RULE_* tables) so Sentinel's own rows are untouched.
 --
@@ -30,7 +30,8 @@ COMMIT;
 -- ---- 3. Tables and sequences from 01_create.sql (children first) ------------
 BEGIN
     FOR t IN (SELECT column_value AS name FROM TABLE(sys.odcivarchar2list(
-                  'RULE_DEFINITION', 'RULE_FIELD_CATALOG', 'RULE_GROUP', 'RULE_FLOW',
+                  'RULE_FLOW_PROVIDED', 'RULE_FLOW_LOOKUP_PARAM', 'RULE_FLOW_LOOKUP', 'RULE_DEFINITION', 'RULE_FIELD_CATALOG', 'RULE_GROUP', 'RULE_FLOW',
+                  'RULE_FLOW_BAK302', 'RULE_GROUP_BAK302', 'RULE_DEFINITION_BAK302', 'RULE_FIELD_CATALOG_BAK302',
                   'RE_USER', 'RE_USER_LIMIT', 'RE_PRODUCT', 'RE_USER_BLOCK', 'RE_CUSTOMER', 'RE_ACCOUNT')))
     LOOP
         BEGIN
@@ -42,7 +43,7 @@ BEGIN
     END LOOP;
 
     FOR s IN (SELECT column_value AS name FROM TABLE(sys.odcivarchar2list(
-                  'RULE_FLOW_SEQ', 'RULE_GROUP_SEQ', 'RULE_DEFINITION_SEQ', 'RULE_FIELD_CATALOG_SEQ',
+                  'RULE_FLOW_SEQ', 'RULE_GROUP_SEQ', 'RULE_DEFINITION_SEQ', 'RULE_FIELD_CATALOG_SEQ', 'RULE_FLOW_LOOKUP_SEQ', 'RULE_FLOW_LOOKUP_PARAM_SEQ', 'RULE_FLOW_PROVIDED_SEQ',
                   'RE_USER_SEQ', 'RE_USER_LIMIT_SEQ', 'RE_PRODUCT_SEQ', 'RE_USER_BLOCK_SEQ',
                   'RE_CUSTOMER_SEQ', 'RE_ACCOUNT_SEQ')))
     LOOP

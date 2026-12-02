@@ -6,8 +6,7 @@
 --    2. ONE row in META_FUNCTION_SELECTOR_MAP for function 101022 (the rule engine's
 --       approval function, mapped in Centrino to workflow 40 "ruleEngine")
 --
---  Flows, groups, fields and rules are NOT seeded here - run ../../seed.ps1 against
---  the rule engine with approval switched OFF (see README.md, step 3).
+--  Flows, groups, lookups, fields and rules are NOT seeded here - run 05_seed_4_0_0.sql next.
 --  Everything inserted here is removed by 99_drop.sql. Plain SQL - runs in a PL/SQL
 --  Developer SQL window or SQL*Plus.
 -- =============================================================================

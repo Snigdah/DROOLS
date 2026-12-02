@@ -1,0 +1,1703 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dynamic Context Building — Rule Engine Library Design 4.0.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+<style>
+
+/* Layout: official product-docs shell — black utility bar, light title block with breadcrumb + abstract,
+   sticky table of contents on the left, one reading column (~70ch), legal notice at the end */
+:root{
+  --bg:#ffffff; --bg-soft:#f5f6f7; --bg-code:#f3f4f6; --line:#e0e3e7; --line-strong:#c8cdd3;
+  --fg:#151a20; --fg-2:#3f4852; --fg-3:#6a737d;
+  --bar:#0b0f14; --bar-fg:#f2f4f6; --bar-dim:#a3adb8;
+  --accent:#0a6a8f; --accent-strong:#075473; --accent-soft:#e4f1f6; --accent-fg:#ffffff;
+  --note:#2b6cb0; --note-bg:#ebf3fb;
+  --imp:#9a5b00; --imp-bg:#fdf4e3;
+  --warn:#b42318; --warn-bg:#fdecea;
+  --tip:#1d7446; --tip-bg:#e8f5ee;
+  --dot:rgba(10,106,143,.10);
+  --font-body:"IBM Plex Sans","Segoe UI",system-ui,-apple-system,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#101418; --bg-soft:#161c22; --bg-code:#131920; --line:#262f38; --line-strong:#36424e;
+  --fg:#e7ebef; --fg-2:#b6c0ca; --fg-3:#8592a0;
+  --bar:#05080b; --bar-fg:#eef1f4; --bar-dim:#8f9cab;
+  --accent:#55b6dc; --accent-strong:#7fc9e6; --accent-soft:#132f3b; --accent-fg:#071319;
+  --note:#7fb2ea; --note-bg:#14222f;
+  --imp:#e2a84f; --imp-bg:#291f10;
+  --warn:#f08c84; --warn-bg:#2d1715;
+  --tip:#69c697; --tip-bg:#12261c; --dot:rgba(85,182,220,.10);
+  color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --bg:#101418; --bg-soft:#161c22; --bg-code:#131920; --line:#262f38; --line-strong:#36424e;
+  --fg:#e7ebef; --fg-2:#b6c0ca; --fg-3:#8592a0;
+  --bar:#05080b; --bar-fg:#eef1f4; --bar-dim:#8f9cab;
+  --accent:#55b6dc; --accent-strong:#7fc9e6; --accent-soft:#132f3b; --accent-fg:#071319;
+  --note:#7fb2ea; --note-bg:#14222f;
+  --imp:#e2a84f; --imp-bg:#291f10;
+  --warn:#f08c84; --warn-bg:#2d1715;
+  --tip:#69c697; --tip-bg:#12261c; --dot:rgba(85,182,220,.10);
+  color-scheme:dark; }
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--accent-strong)}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code,pre{font-family:var(--font-mono)}
+.gutter{padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+.wrap{max-width:1280px;margin:0 auto}
+
+/* utility bar */
+.bar{background:var(--bar);color:var(--bar-fg);font-size:14px}
+.bar-in{padding-block:11px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.org{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.01em}
+.org-mark{width:26px;height:26px;border-radius:5px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-weight:700;font-size:12.5px}
+.bar-sep{width:1px;height:18px;background:var(--bar-dim);opacity:.4}
+.bar-dim{color:var(--bar-dim)}
+.bar-right{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{font-size:12px;border:1px solid rgba(163,173,184,.35);color:var(--bar-dim);border-radius:3px;padding:2px 8px;white-space:nowrap}
+.pill b{color:var(--bar-fg);font-weight:500}
+
+.docnav{display:flex;gap:4px;margin-left:18px}
+.docnav a{color:var(--bar-dim);text-decoration:none;font-size:13.5px;padding:4px 10px;border-radius:3px}
+.docnav a:hover{color:var(--bar-fg);background:rgba(255,255,255,.06)}
+.docnav a.cur{color:var(--bar-fg);background:rgba(255,255,255,.1)}
+.refcard{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--accent);background:var(--accent-soft);border-radius:6px;padding:16px 18px;margin:8px 0 22px}
+.refcard .rt{font-weight:600;font-size:16px}
+.refcard p{margin:2px 0 0;color:var(--fg-2);font-size:14.5px}
+@media (max-width: 980px){ .docnav{margin-left:0} }
+
+/* title block */
+.titleblock{border-bottom:1px solid var(--line);background:
+  radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 0) 0 0/22px 22px,
+  linear-gradient(180deg, var(--bg-soft), var(--bg));}
+.titleblock-in{padding-block:20px 0}
+.crumbs{font-size:13.5px;color:var(--fg-3);display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:26px}
+.crumbs a{color:var(--fg-3);text-decoration:none}
+.crumbs a:hover{color:var(--accent);text-decoration:underline}
+.crumbs .sl{opacity:.6}
+.crumbs .cur{color:var(--fg-2);font-weight:500}
+.hero{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:44px;align-items:start}
+.hero-main{min-width:0}
+.prodline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.product{font-size:15px;font-weight:600;color:var(--accent);letter-spacing:.01em}
+.tag{font-size:11.5px;font-weight:600;letter-spacing:.04em;border-radius:3px;padding:2px 8px;border:1px solid}
+.tag-ver{color:var(--fg-2);border-color:var(--line-strong);background:var(--bg);font-family:var(--font-mono)}
+.tag-ok{color:var(--tip);border-color:color-mix(in srgb, var(--tip) 40%, transparent);background:var(--tip-bg)}
+.titleblock h1{font-size:clamp(32px,4.4vw,46px);line-height:1.1;font-weight:600;margin:0 0 8px;letter-spacing:-.015em;text-wrap:balance}
+.subtitle{font-size:18px;color:var(--fg-2);margin:0 0 22px}
+.abstract{max-width:70ch;border-left:3px solid var(--accent);background:var(--bg);padding:12px 16px;margin:0 0 22px;border-radius:0 4px 4px 0;box-shadow:0 1px 0 var(--line)}
+.abstract .lbl{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--fg-3);margin-bottom:4px}
+.abstract p{margin:0;color:var(--fg-2)}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.btn{display:inline-flex;align-items:center;gap:8px;font-weight:500;font-size:15px;padding:9px 18px;border-radius:4px;text-decoration:none;border:1px solid transparent;transition:background .15s,border-color .15s,color .15s}
+.btn-pri{background:var(--accent);color:var(--accent-fg)}
+.btn-pri:hover{background:var(--accent-strong);color:var(--accent-fg)}
+.btn-pri::after{content:"→"}
+.btn-sec{border-color:var(--accent);color:var(--accent);background:var(--bg)}
+.btn-sec:hover{background:var(--accent-soft)}
+.btn-ghost{color:var(--fg-2)}
+.btn-ghost:hover{color:var(--accent);text-decoration:underline}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12.5px;color:var(--fg-2);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+
+.qs{border:1px solid var(--line-strong);border-radius:6px;background:var(--bg);box-shadow:0 10px 30px -18px rgba(10,30,50,.35);overflow:hidden;min-width:0}
+.qs-head{padding:14px 16px 10px;display:flex;flex-direction:column;gap:2px;border-bottom:1px solid var(--line)}
+.qs-title{font-weight:600;font-size:15px}
+.qs-sub{font-size:13px;color:var(--fg-3)}
+.qs-tabs{display:flex;border-bottom:1px solid var(--line);background:var(--bg-soft);overflow-x:auto}
+.qs-tab{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;font:500 13.5px var(--font-body);color:var(--fg-2);background:transparent;border:0;border-bottom:2px solid transparent;padding:10px 12px;cursor:pointer;white-space:nowrap}
+.qs-tab span{width:18px;height:18px;border-radius:50%;border:1px solid var(--line-strong);display:grid;place-items:center;font-size:11px;font-family:var(--font-mono)}
+.qs-tab:hover{color:var(--fg)}
+.qs-tab.on{color:var(--accent);border-bottom-color:var(--accent);background:var(--bg)}
+.qs-tab.on span{border-color:var(--accent);background:var(--accent);color:var(--accent-fg)}
+.qs .code{margin:0;border:0;border-radius:0}
+.qs pre{min-height:150px}
+.qs-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:0;padding:12px 16px;border-top:1px solid var(--line);font-size:13.5px}
+.qs-meta dt{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3);font-weight:600}
+.qs-meta dd{margin:2px 0 0}
+
+.byline{margin-top:30px;padding-block:22px 26px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:14px 36px}
+.by-lbl{flex-basis:100%;display:flex;align-items:center;gap:10px;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700}
+.by-rule{width:28px;height:3px;border-radius:2px;background:var(--accent)}
+.devs{display:flex;flex-wrap:wrap;gap:14px;flex:1 1 340px;min-width:0}
+.dev{display:flex;align-items:center;gap:14px;background:var(--bg);border:1px solid var(--line-strong);border-left:4px solid var(--accent);border-radius:6px;padding:12px 20px 12px 14px;box-shadow:0 8px 24px -18px rgba(10,30,50,.45);min-width:0;flex:1 1 300px;max-width:none;transition:transform .15s,box-shadow .15s}
+.dev:hover{transform:translateY(-1px);box-shadow:0 12px 28px -16px rgba(10,30,50,.5)}
+.dev .av{width:48px;height:48px;font-size:16px;flex:none}
+.dn{font-size:18px;font-weight:600;line-height:1.25;color:var(--fg);overflow-wrap:anywhere}
+.dev > div{min-width:0}
+.dr{font-size:13.5px;color:var(--fg-3);margin-top:2px}
+.av{width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-size:12px;font-weight:600;letter-spacing:.03em}
+.av2{background:var(--fg-2);color:var(--bg)}
+.dev .av2{background:var(--fg-2)}
+.av3,.dev .av3{background:var(--tip);color:var(--bg)}
+@media (prefers-reduced-motion: reduce){ .dev{transition:none} .dev:hover{transform:none} }
+
+/* shell */
+.shell{display:grid;grid-template-columns:280px minmax(0,1fr);gap:56px;padding-block:36px 72px}
+.rail{position:sticky;top:calc(env(safe-area-inset-top, 0px) + 16px);align-self:start;max-height:calc(100vh - 32px);overflow:auto;font-size:14px;padding-right:4px}
+.rail summary{list-style:none;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--fg-3);font-weight:600;margin-bottom:12px;cursor:default}
+.rail summary::-webkit-details-marker{display:none}
+.rail ol{list-style:none;margin:0;padding:0}
+.rail li{margin:0}
+.rail a{display:block;padding:5px 10px 5px 12px;color:var(--fg-2);text-decoration:none;border-left:2px solid var(--line);line-height:1.4}
+.rail a:hover{color:var(--fg);border-left-color:var(--line-strong);background:var(--bg-soft)}
+.rail a.on{color:var(--accent);border-left-color:var(--accent);font-weight:500;background:var(--accent-soft)}
+.rail .tocrow{display:flex;align-items:stretch}
+.rail .tocrow a{flex:1;min-width:0}
+.rail .tg{flex:none;width:30px;border:0;border-left:2px solid transparent;background:transparent;color:var(--fg-3);cursor:pointer;font-size:12px;border-radius:0}
+.rail .tg:hover{color:var(--fg);background:var(--bg-soft)}
+.rail .tg::before{content:"";display:inline-block;width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.rail li.open > .tocrow .tg::before{transform:rotate(45deg) translate(-1px,-1px)}
+.rail li.chap > ol{display:none}
+.rail li.chap.open > ol{display:block}
+.rail ol ol a{padding-left:28px;font-size:13px;color:var(--fg-3)}
+.rail ol ol a.on{color:var(--accent);font-weight:500}
+.rail .tocbar{display:flex;gap:12px;margin:-4px 0 10px;font-size:12.5px}
+.rail .tocbar button{border:0;background:none;color:var(--accent);cursor:pointer;padding:0;font:500 12.5px var(--font-body)}
+.rail .tocbar button:hover{text-decoration:underline}
+
+/* reading column */
+main{min-width:0;max-width:840px}
+main > section{padding-bottom:30px;border-bottom:1px solid var(--line);margin-bottom:40px}
+main > section:last-of-type{border-bottom:0}
+h2{font-size:30px;line-height:1.22;font-weight:600;margin:0 0 14px;text-wrap:balance;letter-spacing:-.01em}
+h2 .chap{color:var(--fg-3);font-weight:500}
+h3{font-size:21px;line-height:1.3;font-weight:600;margin:36px 0 10px;text-wrap:balance}
+h3 .sn{color:var(--fg-3);font-weight:500;margin-right:4px}
+.hd{font-size:15px;font-weight:600;color:var(--fg);margin:22px 0 8px}
+p,li{max-width:70ch}
+p{margin:0 0 14px}
+.intro{color:var(--fg-2);font-size:17px;margin-bottom:20px}
+ul,ol{padding-left:22px;margin:0 0 16px}
+li{margin:4px 0}
+:not(pre) > code{font-size:.87em;background:var(--bg-code);border:1px solid var(--line);border-radius:3px;padding:1px 5px;white-space:nowrap}
+strong{font-weight:600}
+.res{list-style:none;padding:0}
+.res li::before{content:"›";color:var(--accent);font-weight:700;margin-right:8px}
+
+/* procedure steps */
+ol.steps{list-style:none;padding:0;counter-reset:s;margin:8px 0 18px}
+ol.steps > li{counter-increment:s;position:relative;padding-left:40px;margin:0 0 18px;max-width:none}
+ol.steps > li::before{content:counter(s) ".";position:absolute;left:0;top:0;width:28px;text-align:right;color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+ol.steps > li > p:first-child{margin-bottom:8px}
+
+/* code */
+.code{margin:12px 0 20px;border:1px solid var(--line);border-radius:4px;background:var(--bg-code);overflow:hidden}
+.code-head{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 14px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--fg-3);background:var(--bg-soft)}
+.code-head .lang{font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+.code-head .file{font-family:var(--font-mono);color:var(--fg-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.copy{margin-left:auto;font:500 12px var(--font-body);color:var(--fg-2);background:var(--bg);border:1px solid var(--line-strong);border-radius:3px;padding:3px 10px;cursor:pointer;white-space:nowrap}
+.copy:hover{color:var(--fg);border-color:var(--fg-3)}
+pre{margin:0;padding:14px 16px;overflow-x:auto;font-size:13.5px;line-height:1.6;color:var(--fg);tab-size:4}
+.code.tall pre{max-height:520px;overflow:auto}
+pre .c{color:var(--fg-3)}
+pre .k{color:var(--accent);font-weight:500}
+pre .s{color:var(--tip)}
+pre .h{background:var(--accent-soft);display:inline-block;min-width:calc(100% + 32px);margin:0 -16px;padding:0 16px}
+
+/* admonitions */
+.adm{display:grid;grid-template-columns:22px minmax(0,1fr);gap:12px;border:1px solid var(--line);border-top:3px solid var(--c);background:var(--b);border-radius:3px;padding:12px 16px;margin:16px 0 20px}
+.adm .ic{width:22px;height:22px;border-radius:50%;background:var(--c);color:var(--bg);font-weight:700;font-size:13px;display:grid;place-items:center;margin-top:2px;font-family:var(--font-body)}
+.adm .t{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--c);margin-bottom:2px}
+.adm p:last-child,.adm ul:last-child{margin-bottom:0}
+.adm.note{--c:var(--note);--b:var(--note-bg)}
+.adm.imp{--c:var(--imp);--b:var(--imp-bg)}
+.adm.warn{--c:var(--warn);--b:var(--warn-bg)}
+.adm.tip{--c:var(--tip);--b:var(--tip-bg)}
+
+/* tables */
+.tbl{overflow-x:auto;margin:12px 0 20px;border:1px solid var(--line);border-radius:4px}
+.tcap{font-size:13.5px;font-weight:600;color:var(--fg-2);margin:18px 0 -4px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--bg-soft);font-weight:600;font-size:13px;color:var(--fg-2);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td code{white-space:nowrap}
+.yes{color:var(--tip);font-weight:600}
+.no{color:var(--fg-3)}
+
+/* lifecycle */
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:18px 0 8px}
+.flow .st{border:1px solid var(--line-strong);border-radius:4px;padding:12px;background:var(--bg);min-width:0}
+.flow .st .n{font-family:var(--font-mono);font-size:11.5px;color:var(--accent);font-weight:500}
+.flow .st .h{font-weight:600;font-size:14.5px;margin:2px 0 4px}
+.flow .st .d{font-size:13px;color:var(--fg-2);line-height:1.45}
+.flow .st.mem{border-color:var(--accent);background:var(--accent-soft)}
+.flow .st.db{border-style:dashed}
+.legend{display:flex;flex-wrap:wrap;gap:18px;font-size:13px;color:var(--fg-3);margin-bottom:18px}
+.legend span::before{content:"";display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.legend .lm::before{background:var(--accent-soft);border:1px solid var(--accent)}
+.legend .ld::before{border:1px dashed var(--line-strong)}
+
+.concepts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 20px}
+.concept{border:1px solid var(--line);border-radius:4px;padding:14px 16px;min-width:0}
+.concept .h{font-weight:600;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.concept .h code{font-size:12px}
+.concept p{font-size:14.5px;color:var(--fg-2);margin:6px 0 0}
+
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 20px;font-size:14.5px;margin:6px 0 16px}
+.kv dt{font-weight:600}
+.kv dd{margin:0;color:var(--fg-2)}
+
+.authors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:10px 0 18px}
+.author{border:1px solid var(--line);border-radius:4px;padding:12px 16px}
+.author .nm{font-weight:600;font-size:17px}
+.author .rl{font-size:13.5px;color:var(--fg-3)}
+
+.legal{font-size:13.5px;color:var(--fg-3)}
+.legal p{max-width:none}
+
+.foot{border-top:1px solid var(--line);background:var(--bg-soft);color:var(--fg-3);font-size:13px}
+.foot-in{padding-block:22px 34px;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+
+@media (max-width: 980px){
+  .shell{grid-template-columns:minmax(0,1fr);gap:20px;padding-block:20px 60px}
+  .rail{position:static;max-height:none;border:1px solid var(--line);border-radius:4px;padding:12px 14px;background:var(--bg-soft)}
+  .rail summary{cursor:pointer;margin:0}
+  .rail details[open] summary{margin-bottom:10px}
+  .rail summary::after{content:" ▾"}
+  .flow,.concepts{grid-template-columns:minmax(0,1fr)}
+  .hero{grid-template-columns:minmax(0,1fr);gap:24px}
+}
+@media (max-width: 560px){
+  h2{font-size:25px}
+  .bar-right{margin-left:0}
+  .bar-sep{display:none}
+  .authors{grid-template-columns:minmax(0,1fr)}
+  .dev{flex-basis:100%;max-width:none}
+  :not(pre) > code{white-space:normal;overflow-wrap:anywhere}
+}
+
+
+/* api reference additions */
+[hidden]{display:none!important}
+.docnav{display:flex;gap:4px;margin-left:18px}
+.docnav a{color:var(--bar-dim);text-decoration:none;font-size:13.5px;padding:4px 10px;border-radius:3px}
+.docnav a:hover{color:var(--bar-fg);background:rgba(255,255,255,.06)}
+.docnav a.cur{color:var(--bar-fg);background:rgba(255,255,255,.1)}
+.m{display:inline-block;min-width:58px;text-align:center;font:600 11.5px var(--font-mono);letter-spacing:.04em;border-radius:3px;padding:3px 6px;color:#fff}
+.m-GET{background:#1f7a4d}.m-POST{background:#2b6cb0}.m-PUT{background:#9a5b00}.m-DELETE{background:#b42318}
+.rail .m{min-width:44px;font-size:10px;padding:1px 4px;margin-right:8px;vertical-align:1px}
+.rail .grp{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--fg-3);font-weight:600;margin:16px 0 6px}
+.rail .ep a{font-size:13px;padding-left:10px}
+.filter{width:100%;font:400 14px var(--font-body);color:var(--fg);background:var(--bg);border:1px solid var(--line-strong);border-radius:4px;padding:7px 10px;margin-bottom:6px}
+.filter:focus{outline:2px solid var(--accent);outline-offset:1px}
+.nomatch{font-size:13px;color:var(--fg-3);padding:6px 2px}
+.ep-card{border:1px solid var(--line);border-radius:6px;margin:22px 0 30px;overflow:hidden;background:var(--bg)}
+.ep-head{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--bg-soft);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ep-path{font:500 15px var(--font-mono);color:var(--fg);word-break:break-all;min-width:0;flex:1}
+.ep-path .pv{color:var(--accent)}
+.ep-body{padding:4px 18px 16px}
+.ep-body h3{margin-top:14px}
+.ep-body .hd{margin-top:16px}
+.req{font-size:11px;font-weight:600;color:var(--warn);text-transform:uppercase;letter-spacing:.06em}
+.opt{font-size:11px;color:var(--fg-3);text-transform:uppercase;letter-spacing:.06em}
+.tabs{display:flex;border-bottom:1px solid var(--line);gap:2px;margin-top:16px}
+.tab{font:500 13.5px var(--font-body);color:var(--fg-2);background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;cursor:pointer}
+.tab.on{color:var(--accent);border-bottom-color:var(--accent)}
+.tabs + .code{margin-top:0;border-top-left-radius:0;border-top-right-radius:0;border-top:0}
+.schema h3 code{font-size:.9em;border:0;background:none;padding:0}
+.ty{font-family:var(--font-mono);font-size:13px;color:var(--fg-2);white-space:nowrap}
+.hero-api{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.facts{border:1px solid var(--line-strong);border-radius:6px;background:var(--bg);padding:6px 0;min-width:0}
+.facts div{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;padding:9px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.facts div:last-child{border-bottom:0}
+.facts dt{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3);font-weight:600;padding-top:2px}
+.facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.counts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+@media (max-width: 980px){ .docnav{margin-left:0} }
+@media (max-width: 560px){ .facts div{grid-template-columns:minmax(0,1fr);gap:2px} }
+
+body{margin:0}
+
+/* ---- additions for the dynamic-context design document ---- */
+.tag-prop{color:var(--imp);border-color:color-mix(in srgb, var(--imp) 45%, transparent);background:var(--imp-bg)}
+.dec{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-radius:3px;padding:1px 7px;border:1px solid;vertical-align:2px;margin-left:6px}
+.dec-ok{color:var(--tip);border-color:color-mix(in srgb, var(--tip) 45%, transparent);background:var(--tip-bg)}
+.dec-prop{color:var(--imp);border-color:color-mix(in srgb, var(--imp) 45%, transparent);background:var(--imp-bg)}
+.dec-def{color:var(--fg-3);border-color:var(--line-strong);background:var(--bg-soft)}
+.flow.f4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.flow.f3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tbl td code,.tbl th code{font-size:12.5px}
+.tbl tr.new td{background:var(--tip-bg)}
+.tbl tr.chg td{background:var(--imp-bg)}
+.tbl td.mono{font-family:var(--font-mono);font-size:12.5px;white-space:nowrap}
+.tbl td.wrapcode{font-family:var(--font-mono);font-size:12px;word-break:break-all}
+.tbl.small table{font-size:13px}
+.er{margin:16px 0 22px;border:1px solid var(--line);border-radius:4px;background:var(--bg-soft);padding:10px;overflow-x:auto}
+.er svg{display:block;width:100%;min-width:760px;height:auto}
+.er text{font-family:var(--font-mono)}
+.er .tb-box{fill:var(--bg);stroke:var(--line-strong);stroke-width:1}
+.er .tb-new{stroke:var(--tip);stroke-width:2}
+.er .tb-chg{stroke:var(--imp);stroke-width:2}
+.er .tb-head{fill:var(--bg-soft)}
+.er .tb-head-new{fill:var(--tip-bg)}
+.er .tb-head-chg{fill:var(--imp-bg)}
+.er .tb-name{font-size:13.5px;font-weight:600;fill:var(--fg)}
+.er .tb-col{font-size:12.5px;fill:var(--fg-2)}
+.er .tb-key{font-size:10px;fill:var(--accent);font-weight:600}
+.er .tb-sep{stroke:var(--line)}
+.er .rel{fill:none;stroke:var(--accent);stroke-width:1.4}
+.er .rel-null{stroke-dasharray:5 4}
+.er .rel-lbl{font-size:10.5px;fill:var(--fg-3)}
+.er-legend{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13px;color:var(--fg-3);margin:-10px 0 20px}
+.er-legend span::before{content:"";display:inline-block;width:22px;height:0;border-top:2px solid var(--accent);vertical-align:4px;margin-right:7px}
+.er-legend .n::before{border-top-style:dashed}
+.er-legend .bn::before{width:12px;height:12px;border:2px solid var(--tip);background:var(--tip-bg);vertical-align:-2px}
+.er-legend .bc::before{width:12px;height:12px;border:2px solid var(--imp);background:var(--imp-bg);vertical-align:-2px}
+.gantt{border:1px solid var(--line);border-radius:4px;padding:14px 16px;margin:12px 0 20px;background:var(--bg)}
+.gantt .row{display:grid;grid-template-columns:170px minmax(0,1fr) 54px;gap:10px;align-items:center;font-size:13px;margin:6px 0}
+.gantt .lbl{font-family:var(--font-mono);font-size:12px;color:var(--fg-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gantt .track{position:relative;height:16px;background:var(--bg-soft);border-radius:3px}
+.gantt .barx{position:absolute;top:0;height:16px;border-radius:3px;background:var(--accent);opacity:.85}
+.gantt .barx.skip{background:repeating-linear-gradient(45deg,var(--line-strong) 0 4px,transparent 4px 8px);opacity:1}
+.gantt .ms{font-family:var(--font-mono);font-size:12px;color:var(--fg-3);text-align:right}
+.gantt .ttl{font-size:13px;font-weight:600;color:var(--fg-2);margin-bottom:4px}
+.gantt .sum{border-top:1px solid var(--line);margin-top:10px;padding-top:8px;font-size:13.5px;color:var(--fg-2)}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:12px 0 20px}
+.cmp > div{min-width:0}
+.cmp .code{margin:6px 0 0}
+.cmp .cap{font-size:13px;font-weight:600;color:var(--fg-2)}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);gap:0;align-items:stretch;margin:12px 0 20px}
+.mapgrid .side{border:1px solid var(--line-strong);border-radius:4px;background:var(--bg);overflow:hidden}
+.mapgrid .side .hh{font:600 12.5px var(--font-mono);padding:7px 12px;background:var(--bg-soft);border-bottom:1px solid var(--line)}
+.mapgrid .side .ff{font:400 12.5px var(--font-mono);padding:5px 12px;border-bottom:1px solid var(--line);color:var(--fg-2)}
+.mapgrid .side .ff:last-child{border-bottom:0}
+.mapgrid .side .ff.hit{color:var(--fg);background:var(--accent-soft)}
+.mapgrid .side .ff.miss{color:var(--fg-3)}
+.mapgrid .arrow{display:grid;place-items:center;color:var(--accent);font-size:20px}
+@media (max-width: 980px){ .flow.f4,.flow.f3{grid-template-columns:repeat(2,minmax(0,1fr))} .cmp{grid-template-columns:minmax(0,1fr)} }
+@media (max-width: 560px){ .flow.f4,.flow.f3{grid-template-columns:minmax(0,1fr)} .gantt .row{grid-template-columns:110px minmax(0,1fr) 46px} }
+
+</style>
+<style>.devs .dev{flex:0 1 440px;max-width:440px}</style>
+</head>
+<body>
+<header class="bar"><div class="wrap bar-in gutter">
+  <div class="org"><span class="org-mark" aria-hidden="true">L</span>Leads Corporation Limited</div>
+  <span class="bar-sep" aria-hidden="true"></span>
+  <span class="bar-dim">Library Documentation</span>
+  <div class="bar-right">
+    <span class="pill">Version <b>4.0.0</b></span>
+    <span class="pill">Status <b>Design</b></span>
+    <span class="pill">Audience <b>Library maintainers</b></span>
+  </div>
+</div></header>
+
+<div class="titleblock"><div class="wrap titleblock-in gutter">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a href="#about">Documentation</a><span class="sl">/</span>
+    <a href="#overview">Rule Engine Library</a><span class="sl">/</span>
+    <span>4.0.0</span><span class="sl">/</span>
+    <span class="cur">Dynamic Context Building — Library Design</span>
+  </nav>
+  <div class="hero">
+    <div class="hero-main">
+      <div class="prodline"><span class="product">Rule Engine Library</span><span class="tag tag-ver">4.0.0</span><span class="tag tag-prop">Design · not implemented</span></div>
+      <h1>Dynamic Context Building</h1>
+      <p class="subtitle">How the library builds the rule context by itself, from database configuration, at runtime</p>
+      <div class="abstract">
+        <div class="lbl">Abstract</div>
+        <p>In 3.0.2 every business service writes a context class and a <code>buildContext()</code> method before it can run rules. Version 4.0.0 moves that work into the library. The service calls <code>ruleEngine.execute(request)</code>; the library reads which lookup methods the flow needs from a new table, fills each method's parameter DTO from the request, calls the needed methods in parallel, puts the results into a map and runs the rules on it. A service that already holds some data can pass it in with <code>execute(request, provided)</code>; those values are declared once in the same table and are never looked up. This document describes the database design, the internal logic and the changes to every library component.</p>
+      </div>
+      <div class="cta">
+        <a class="btn btn-pri" href="#db">Database design</a>
+        <a class="btn btn-sec" href="#exec">Request execution</a>
+        <a class="btn btn-ghost" href="#decisions">Decision log</a>
+      </div>
+      <div class="chips" aria-label="Platform">
+        <span class="chip">Spring Boot 3.5.x</span><span class="chip">Java 21</span><span class="chip">Drools 10.2</span><span class="chip">Oracle</span><span class="chip">PostgreSQL</span><span class="chip">Virtual threads</span>
+      </div>
+    </div>
+
+    <aside class="qs" aria-label="At a glance">
+      <div class="qs-head">
+        <span class="qs-title">At a glance</span>
+        <span class="qs-sub">The service call, before and after</span>
+      </div>
+      <div class="qs-tabs" role="tablist">
+        <button class="qs-tab on" role="tab" id="qt-1" aria-selected="true" aria-controls="qp-1" type="button"><span>1</span>3.0.2</button>
+        <button class="qs-tab" role="tab" id="qt-2" aria-selected="false" aria-controls="qp-2" type="button"><span>2</span>4.0.0</button>
+        <button class="qs-tab" role="tab" id="qt-3" aria-selected="false" aria-controls="qp-3" type="button"><span>3</span>Lookup row</button>
+      </div>
+      <div class="code qs-panel" role="tabpanel" id="qp-1" aria-labelledby="qt-1"><div class="code-head"><span class="file">TransactionRuleService.java (3.0.2)</span><button class="copy" type="button">Copy</button></div><pre>ValidationContext ctx = buildContext(request); <span class="c">// ~40 lines</span>
+RuleResult result =
+    ruleEngine.execute(ctx, TransactionRequest.<span class="k">class</span>);</pre></div>
+      <div class="code qs-panel" role="tabpanel" id="qp-2" aria-labelledby="qt-2" hidden><div class="code-head"><span class="file">TransactionRuleService.java (4.0.0)</span><button class="copy" type="button">Copy</button></div><pre>RuleResult result = ruleEngine.execute(request);</pre></div>
+      <div class="code qs-panel" role="tabpanel" id="qp-3" aria-labelledby="qt-3" hidden><div class="code-head"><span class="file">RULE_FLOW_LOOKUP</span><button class="copy" type="button">Copy</button></div><pre>FLOW_ID       = 1  <span class="c">-- TRANSFER_TRANSACTION</span>
+SERVICE_CLASS = <span class="s">'com.leads.transfer.lookup.LimitLookupService'</span>
+METHOD_NAME   = <span class="s">'userLimit'</span>
+PARAM_DTO     = <span class="s">'com.leads.transfer.lookup.dto.GetUserLimit'</span>
+TARGET_NAME   = <span class="s">'userLimit'</span>  <span class="c">-- map key</span></pre></div>
+      <dl class="qs-meta">
+        <div><dt>Organization</dt><dd>Leads Corporation Limited</dd></div>
+        <div><dt>Last updated</dt><dd>30 November 2026</dd></div>
+      </dl>
+    </aside>
+  </div>
+
+  <section class="byline" aria-label="Developed by">
+    <div class="by-lbl"><span class="by-rule" aria-hidden="true"></span>Developed by</div>
+    <div class="devs">
+      <div class="dev"><span class="av" aria-hidden="true">KS</span><div><div class="dn">K M Farhat Snigdah</div><div class="dr">Developer · Leads Corporation Limited</div></div></div>
+    </div>
+  </section>
+</div></div>
+
+<div class="wrap shell gutter">
+<aside class="rail" aria-label="Table of contents">
+  <details id="toc" open>
+    <summary>Table of contents</summary>
+    <div class="tocbar"><button type="button" id="toc-exp">Expand all</button><button type="button" id="toc-col">Collapse all</button></div><ol>
+<li data-sec="about"><a href="#about">Preface. About this document</a></li>
+<li class="chap" data-sec="overview"><div class="tocrow"><a href="#overview">Chapter 1. Why dynamic context</a><button class="tg" type="button" aria-expanded="false" aria-label="Show sections of Chapter 1"></button></div>
+<ol><li><a href="#s1-1">1.1. How a service builds context today</a></li><li><a href="#s1-2">1.2. The target</a></li><li><a href="#s1-3">1.3. Who does what, before and after</a></li></ol></li>
+<li class="chap" data-sec="concepts"><div class="tocrow"><a href="#concepts">Chapter 2. Concepts and the example</a><button class="tg" type="button" aria-expanded="false" aria-label="Show sections of Chapter 2"></button></div>
+<ol><li><a href="#s2-1">2.1. Key terms</a></li><li><a href="#s2-2">2.2. The example: several lookup services</a></li></ol></li>
+<li class="chap" data-sec="db"><div class="tocrow"><a href="#db">Chapter 3. Database design</a><button class="tg" type="button" aria-expanded="false" aria-label="Show sections of Chapter 3"></button></div>
+<ol><li><a href="#s3-1">3.1. Schema overview</a></li><li><a href="#s3-2">3.2. RULE_FLOW</a></li><li><a href="#s3-3">3.3. RULE_GROUP</a></li><li><a href="#s3-4">3.4. RULE_DEFINITION</a></li><li><a href="#s3-5">3.5. RULE_FIELD_CATALOG</a></li><li><a href="#s3-6">3.6. RULE_FLOW_LOOKUP (new)</a></li><li><a href="#s3-7">3.7. DDL and migration</a></li></ol></li>
+<li class="chap" data-sec="registry"><div class="tocrow"><a href="#registry">Chapter 4. The lookup registry</a><button class="tg" type="button" aria-expanded="false" aria-label="Show sections of Chapter 4"></button></div>
+<ol><li><a href="#s4-1">4.1. When it is built</a></li><li><a href="#s4-2">4.2. Resolving one row</a></li><li><a href="#s4-3">4.3. The root comes from TARGET_NAME</a></li><li><a href="#s4-4">4.4. The DTO copy plan</a></li><li><a href="#s4-5">4.5. Validation errors</a></li></ol></li>
+<li class="chap" data-sec="exec"><div class="tocrow"><a href="#exec">Chapter 5. Request execution</a><button class="tg" type="button" aria-expanded="false" aria-label="Show sections of Chapter 5"></button></div>
+<ol><li><a href="#s5-1">5.1. The sequence</a></li><li><a href="#s5-2">5.2. Choosing which lookups run</a></li><li><a href="#s5-3">5.3. Parallel execution</a></li><li><a href="#s5-4">5.4. When a lookup fails</a></li><li><a href="#s5-5">5.5. Building the map and firing rules</a></li><li><a href="#s5-6">5.6. Values the caller provides</a></li></ol></li>
+<li class="chap" data-sec="drl"><div class="tocrow"><a href="#drl">Chapter 6. DRL generation</a><button class="tg" type="button" aria-expanded="false" aria-label="Show sections of Chapter 6"></button></div>
+<ol><li><a href="#s6-1">6.1. From catalog path to map access</a></li><li><a href="#s6-2">6.2. Null guards and the otherwise branch</a></li><li><a href="#s6-3">6.3. Type checking at save</a></li><li><a href="#s6-4">6.4. When DRL is regenerated</a></li></ol></li>
+<li class="chap" data-sec="cache"><div class="tocrow"><a href="#cache">Chapter 7. Caching and reload</a><button class="tg" type="button" aria-expanded="false" aria-label="Show sections of Chapter 7"></button></div>
+<ol><li><a href="#s7-1">7.1. What is cached</a></li><li><a href="#s7-2">7.2. Reload order and triggers</a></li></ol></li>
+<li class="chap" data-sec="api"><div class="tocrow"><a href="#api">Chapter 8. Admin API changes</a><button class="tg" type="button" aria-expanded="false" aria-label="Show sections of Chapter 8"></button></div>
+<ol><li><a href="#s8-1">8.1. New lookup endpoints</a></li><li><a href="#s8-2">8.2. Changed endpoints</a></li></ol></li>
+<li data-sec="components"><a href="#components">Chapter 9. Component changes</a></li>
+<li data-sec="migration"><a href="#migration">Chapter 10. Migrating a consumer service</a></li>
+<li data-sec="limits"><a href="#limits">Chapter 11. Limitations and deferred items</a></li>
+<li data-sec="verify"><a href="#verify">Chapter 12. Verify before implementation</a></li>
+<li data-sec="decisions"><a href="#decisions">Appendix A. Decision log</a></li>
+<li data-sec="glossary"><a href="#glossary">Appendix B. Glossary</a></li>
+<li data-sec="legal"><a href="#legal">Legal notice</a></li>
+</ol>
+  </details>
+</aside>
+
+<main>
+
+<!-- ============ PREFACE ============ -->
+<section id="about">
+  <h2><span class="chap">Preface.</span> About this document</h2>
+  <p class="intro">This is the design of version 4.0.0 of <code>com.leads:rule-engine</code>. It is written for the people who build and maintain the library, not for the developers of business services.</p>
+  <p>It assumes you know the 3.0.2 library: flows, groups, rules, the field catalog, the builder JSON, the DRL generator and the required-data analysis. Where 4.0.0 keeps 3.0.2 behaviour unchanged, this document says so and does not repeat it.</p>
+  <p>Every example uses one scenario: a <strong>fund transfer</strong> that must be blocked when the amount is over the user's limit on a debit-restricted account, and when the destination account is frozen. The data comes from <strong>five different lookup services</strong>, so the examples show the general case, not a single service with three methods.</p>
+
+  <h3>Status of each statement</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Mark</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><span class="dec dec-ok">Decided</span></td><td>Agreed in the design review. Implement as written.</td></tr>
+      <tr><td><span class="dec dec-prop">Proposed</span></td><td>The author's recommendation for a detail the review did not settle. Confirm before implementing.</td></tr>
+      <tr><td><span class="dec dec-def">Deferred</span></td><td>Known gap, consciously left out of 4.0.0.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="adm imp"><span class="ic" aria-hidden="true">!</span><div><div class="t">Important</div><p>4.0.0 is a breaking release. <code>execute(context, X.class)</code> is removed and hand-written DRL rules are out of scope. Every consumer service must migrate (Chapter 10).</p></div></div>
+</section>
+
+<!-- ============ 1 WHY ============ -->
+<section id="overview">
+  <h2><span class="chap">Chapter 1.</span> Why dynamic context</h2>
+  <p class="intro">Rules are already data: they are added, changed and switched on and off at runtime. The data the rules read is still code. 4.0.0 makes the data side configurable too.</p>
+
+  <h3 id="s1-1"><span class="sn">1.1.</span> How a service builds context today</h3>
+  <p>In 3.0.2 the business service owns three pieces of code for every flow:</p>
+  <ol>
+    <li>A <strong>context class</strong>, such as <code>ValidationContext</code>, with one field per data root (<code>transaction</code>, <code>userLimit</code>, <code>product</code>, <code>user</code>).</li>
+    <li>A <strong><code>buildContext()</code></strong> method that asks <code>requiredData()</code> what is needed, runs the lookups in parallel, waits, and copies the results into the context.</li>
+    <li>The <strong>call</strong> <code>ruleEngine.execute(context, TransactionRequest.class)</code>.</li>
+  </ol>
+<div class="code tall"><div class="code-head"><span class="lang">java</span><span class="file">TransactionRuleService.java (3.0.2, POC)</span><button class="copy" type="button">Copy</button></div><pre><span class="k">private</span> ValidationContext buildContext(TransactionRequest request) {
+    RequiredData need = ruleEngine.requiredData(TransactionRequest.<span class="k">class</span>);
+
+    CompletableFuture&lt;UserLimit&gt; limitF = need.needs(<span class="s">"userLimit"</span>)
+            ? supplyAsync(() -&gt; lookup.userLimit(request.getUserId()), lookupExecutor)
+            : completedFuture(<span class="k">null</span>);
+    CompletableFuture&lt;Product&gt; productF = need.needs(<span class="s">"product"</span>)
+            ? supplyAsync(() -&gt; lookup.product(request.getSourceAccount()), lookupExecutor)
+            : completedFuture(<span class="k">null</span>);
+    CompletableFuture&lt;User&gt; userF = need.needs(<span class="s">"user"</span>)
+            ? supplyAsync(() -&gt; lookup.user(request.getUserId()), lookupExecutor)
+            : completedFuture(<span class="k">null</span>);
+
+    CompletableFuture.allOf(limitF, productF, userF).join();
+
+    ValidationContext context = <span class="k">new</span> ValidationContext();
+    context.setUserId(request.getUserId());
+    context.setTransaction(toFact(request));
+    context.setUser(userF.join());
+    context.setUserLimit(limitF.join());
+    context.setProduct(productF.join());
+    <span class="k">return</span> context;
+}</pre></div>
+  <p>This has two costs:</p>
+  <ul>
+    <li><strong>Repeated code.</strong> The same pattern (ask, look up in parallel, wait, unwrap errors, copy) is written again in every flow of every service.</li>
+    <li><strong>A redeploy for every new data root.</strong> If a rule author wants a rule on the destination account, a developer must add a field to the context class, a lookup to <code>buildContext()</code> and a <code>needs()</code> check, then release the service.</li>
+  </ul>
+
+  <h3 id="s1-2"><span class="sn">1.2.</span> The target</h3>
+  <p>The service passes the request object. Everything else happens in the library:</p>
+<div class="code"><div class="code-head"><span class="lang">java</span><span class="file">TransactionRuleService.java (4.0.0)</span><button class="copy" type="button">Copy</button></div><pre><span class="k">public</span> TransactionResponse validate(TransactionRequest request) {
+    RuleResult result = ruleEngine.execute(request);
+    <span class="k">return new</span> TransactionResponse(result.isValid(), result.isPermissionDenied(), result.getMessage());
+}</pre></div>
+  <p>When the service already holds some of the data before it calls the engine, it passes those objects in. They are used as they are and never looked up (5.6):</p>
+<div class="code"><div class="code-head"><span class="lang">java</span><span class="file">TransactionRuleService.java (4.0.0, with provided values)</span><button class="copy" type="button">Copy</button></div><pre>FxQuote quote = pricingService.quote(request);          <span class="c">// the service needed it anyway</span>
+RuleResult result = ruleEngine.execute(request, Map.of(<span class="s">"fxQuote"</span>, quote));</pre></div>
+  <div class="flow" role="list">
+    <div class="st" role="listitem"><div class="n">01</div><div class="h">Route</div><div class="d"><code>request.getClass()</code> selects the flow, as in 3.0.2.</div></div>
+    <div class="st mem" role="listitem"><div class="n">02</div><div class="h">Plan</div><div class="d">The flow's lookup rows, minus roots no active rule reads.</div></div>
+    <div class="st mem" role="listitem"><div class="n">03</div><div class="h">Fill DTOs</div><div class="d">Each parameter DTO is filled from the request by property name.</div></div>
+    <div class="st db" role="listitem"><div class="n">04</div><div class="h">Look up</div><div class="d">All planned lookup methods run in parallel.</div></div>
+    <div class="st mem" role="listitem"><div class="n">05</div><div class="h">Run rules</div><div class="d">Results go into a map; the rules fire on it and return <code>RuleResult</code>.</div></div>
+  </div>
+  <div class="legend"><span class="lm">In memory, no I/O</span><span class="ld">Calls into the service's own lookup methods</span></div>
+  <p>New data roots become a database change: insert a lookup row (and catalog fields), and rule authors can use it immediately. A redeploy is needed only when the lookup <em>method</em> itself does not exist yet.</p>
+
+  <h3 id="s1-3"><span class="sn">1.3.</span> Who does what, before and after</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Task</th><th>3.0.2</th><th>4.0.0</th></tr></thead>
+    <tbody>
+      <tr><td>Context class</td><td>Service developer writes it</td><td>None. The library uses a map.</td></tr>
+      <tr><td><code>buildContext()</code></td><td>Service developer writes it</td><td>None. The library builds the map.</td></tr>
+      <tr><td><code>needs()</code> checks</td><td>Service developer writes one per lookup</td><td>None. The library skips unused lookups itself.</td></tr>
+      <tr><td>Parallel execution and error unwrapping</td><td>Service developer</td><td>Library</td></tr>
+      <tr><td>Lookup methods</td><td>Service developer</td><td>Service developer (unchanged), one parameter DTO each</td></tr>
+      <tr><td>Which lookups a flow uses</td><td>Hard-coded in <code>buildContext()</code></td><td>Rows in <code>RULE_FLOW_LOOKUP</code> (seed script or admin API)</td></tr>
+      <tr><td>Entry point</td><td><code>execute(context, X.class)</code></td><td><code>execute(request)</code> or <code>execute(request, provided)</code></td></tr>
+      <tr><td>Data the service already holds</td><td>Set on the context by hand</td><td>Passed in the <code>provided</code> map; declared once as a provided row</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============ 2 CONCEPTS ============ -->
+<section id="concepts">
+  <h2><span class="chap">Chapter 2.</span> Concepts and the example</h2>
+  <p class="intro">Four new ideas carry the whole design: the lookup, the lookup row, the parameter DTO and the context map.</p>
+
+  <h3 id="s2-1"><span class="sn">2.1.</span> Key terms</h3>
+  <div class="concepts">
+    <div class="concept"><div class="h">Lookup method</div><p>A public method on a Spring bean in the business service that loads one piece of data, such as <code>User user(GetUser dto)</code>. It takes exactly one parameter, the parameter DTO.</p></div>
+    <div class="concept"><div class="h">Lookup row <code>RULE_FLOW_LOOKUP</code></div><p>Says "flow X calls method M of service S, which takes DTO D, and stores the result under name T". One flow has many rows. A row can instead declare a <em>provided</em> value (next card).</p></div>
+    <div class="concept"><div class="h">Parameter DTO</div><p>The method's single parameter. The library creates it and copies every property whose name matches a property of the request.</p></div>
+    <div class="concept"><div class="h">Root (map key)</div><p>The name a lookup's result is stored under, such as <code>userLimit</code>. Always the row's <code>TARGET_NAME</code>; never derived from the return type. It is still the first part of a catalog <code>drlPath</code>.</p></div>
+    <div class="concept"><div class="h">Context map</div><p>A <code>java.util.Map&lt;String,Object&gt;</code> from root to lookup result or provided value, built per request. It replaces the developer's context class as the fact inserted into Drools.</p></div>
+    <div class="concept"><div class="h">Provided value</div><p>An object the service passes in with <code>execute(request, provided)</code>, such as an <code>FxQuote</code> it has already computed. Declared once as a row with <code>TARGET_NAME</code> + <code>PROVIDED_TYPE</code> and no method; never looked up.</p></div>
+    <div class="concept"><div class="h">Lookup registry</div><p>The in-memory, resolved form of all lookup rows: bean, method, return type, root and copy plan per row. Built at startup and on reload; read per request with no I/O.</p></div>
+  </div>
+
+  <h3 id="s2-2"><span class="sn">2.2.</span> The example: several lookup services</h3>
+  <p>The transfer service has five lookup services. <code>AccountLookupService</code> has two methods that both return <code>Account</code>, and <code>UserLookupService</code> has two methods that take the <strong>same</strong> DTO, <code>GetUser</code>. These are the two cases that make <code>TARGET_NAME</code> and <code>METHOD_NAME</code> necessary. <code>UserLookupService.user</code> is also used by the loan flow.</p>
+  <p class="tcap">Table 2.1. Lookup services in the example</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Service class</th><th>Method</th><th>Parameter DTO</th><th>Returns</th><th>Root (<code>TARGET_NAME</code>)</th></tr></thead>
+    <tbody>
+      <tr><td><code>TransactionLookupService</code></td><td><code>transaction</code></td><td><code>Transaction</code></td><td><code>Transaction</code></td><td><code>transaction</code></td></tr>
+      <tr><td><code>UserLookupService</code></td><td><code>user</code></td><td><code>GetUser</code></td><td><code>User</code></td><td><code>user</code></td></tr>
+      <tr><td><code>UserLookupService</code></td><td><code>userKyc</code></td><td><code>GetUser</code></td><td><code>KycProfile</code></td><td><code>userKyc</code></td></tr>
+      <tr><td><code>LimitLookupService</code></td><td><code>userLimit</code></td><td><code>GetUserLimit</code></td><td><code>UserLimit</code></td><td><code>userLimit</code></td></tr>
+      <tr><td><code>ProductLookupService</code></td><td><code>product</code></td><td><code>GetProduct</code></td><td><code>Product</code></td><td><code>product</code></td></tr>
+      <tr><td><code>AccountLookupService</code></td><td><code>sourceAccount</code></td><td><code>GetSourceAccount</code></td><td><code>Account</code></td><td><code>sourceAccount</code></td></tr>
+      <tr><td><code>AccountLookupService</code></td><td><code>destinationAccount</code></td><td><code>GetDestinationAccount</code></td><td><code>Account</code></td><td><code>destinationAccount</code></td></tr>
+    </tbody>
+  </table></div>
+<div class="code tall"><div class="code-head"><span class="lang">java</span><span class="file">lookup services in the transfer service (package com.leads.transfer.lookup)</span><button class="copy" type="button">Copy</button></div><pre><span class="c">// The request's own data is a lookup too: it returns the request fields as a Transaction.</span>
+@Service
+<span class="k">public class</span> TransactionLookupService {
+    <span class="k">public</span> Transaction transaction(Transaction dto) {
+        <span class="k">if</span> (dto.getDailyTxnCount() == <span class="k">null</span>) dto.setDailyTxnCount(0);   <span class="c">// optional clean-up</span>
+        <span class="k">return</span> dto;
+    }
+}
+
+@Service
+<span class="k">public class</span> UserLookupService {
+    @Transactional(readOnly = <span class="k">true</span>)
+    <span class="k">public</span> User user(GetUser dto) {
+        <span class="k">return</span> userRepository.findFirstByUserId(dto.getUserId())
+                .orElseThrow(() -&gt; <span class="k">new</span> ResponseStatusException(UNPROCESSABLE_ENTITY, <span class="s">"No user"</span>));
+    }
+    <span class="c">// same DTO, different method: METHOD_NAME tells the library which one a row means</span>
+    @Transactional(readOnly = <span class="k">true</span>)
+    <span class="k">public</span> KycProfile userKyc(GetUser dto) {
+        <span class="k">return</span> kycRepository.findByUserId(dto.getUserId()).orElse(<span class="k">null</span>);
+    }
+}
+
+@Service
+<span class="k">public class</span> LimitLookupService {
+    @Transactional(readOnly = <span class="k">true</span>)
+    <span class="k">public</span> UserLimit userLimit(GetUserLimit dto) {
+        <span class="k">return</span> userLimitRepository.findByUserIdAndMode(dto.getUserId(), dto.getTransactionMode()).orElse(<span class="k">null</span>);
+    }
+}
+
+@Service
+<span class="k">public class</span> ProductLookupService {
+    <span class="c">// input only from the request (decision 8): the account-to-product step happens inside the method</span>
+    @Transactional(readOnly = <span class="k">true</span>)
+    <span class="k">public</span> Product product(GetProduct dto) {
+        Account acc = accountRepository.findByAccountNo(dto.getSourceAccount()).orElseThrow();
+        <span class="k">return</span> productRepository.findByCode(acc.getProductCode()).orElseThrow();
+    }
+}
+
+@Service
+<span class="k">public class</span> AccountLookupService {
+    @Transactional(readOnly = <span class="k">true</span>)
+    <span class="k">public</span> Account sourceAccount(GetSourceAccount dto) {
+        <span class="k">return</span> accountRepository.findByAccountNo(dto.getSourceAccount()).orElse(<span class="k">null</span>);
+    }
+    @Transactional(readOnly = <span class="k">true</span>)
+    <span class="k">public</span> Account destinationAccount(GetDestinationAccount dto) {
+        <span class="k">return</span> accountRepository.findByAccountNo(dto.getDestinationAccount()).orElse(<span class="k">null</span>);
+    }
+}</pre></div>
+  <p>The request and the parameter DTOs. Property names that should be copied are spelled the same on both sides:</p>
+<div class="code tall"><div class="code-head"><span class="lang">java</span><span class="file">request and parameter DTOs</span><button class="copy" type="button">Copy</button></div><pre><span class="k">public class</span> TransactionRequest {           <span class="c">// what the controller receives</span>
+    String userId;  String transactionMode;  String debitCredit;
+    String sourceAccount;  String destinationAccount;
+    String currency;  BigDecimal amount;  String channel;  String country;
+    Integer dailyTxnCount;
+}
+
+<span class="k">public class</span> GetUser               { String userId; }
+<span class="k">public class</span> GetUserLimit          { String userId; String transactionMode; }
+<span class="k">public class</span> GetProduct            { String sourceAccount; }
+<span class="k">public class</span> GetSourceAccount      { String sourceAccount; }
+<span class="k">public class</span> GetDestinationAccount { String destinationAccount; }
+<span class="k">public class</span> Transaction {                  <span class="c">// same properties as the request</span>
+    String userId;  String transactionMode;  String debitCredit;
+    String sourceAccount;  String destinationAccount;
+    String currency;  BigDecimal amount;  String channel;  String country;
+    Integer dailyTxnCount;
+}</pre></div>
+  <div class="adm note"><span class="ic" aria-hidden="true">i</span><div><div class="t">Note</div><p>The library never puts the raw request object into the map <span class="dec dec-ok">Decided</span>. Rules read request data only through a lookup such as <code>transaction(Transaction)</code>. One mechanism covers request data and looked-up data.</p></div></div>
+</section>
+
+<!-- ============ 3 DATABASE ============ -->
+<section id="db">
+  <h2><span class="chap">Chapter 3.</span> Database design</h2>
+  <p class="intro">4.0.0 keeps the four 3.0.x tables and adds one: <code>RULE_FLOW_LOOKUP</code>. <code>RULE_FLOW</code> changes in one column. Each service still owns its own copy of all tables in its own schema.</p>
+
+  <h3 id="s3-1"><span class="sn">3.1.</span> Schema overview</h3>
+  <div class="er" role="img" aria-label="Entity relationship diagram of the five rule-engine tables">
+<svg viewBox="0 0 980 516" xmlns="http://www.w3.org/2000/svg">
+  <!-- relations (drawn first, under the boxes) -->
+  <path class="rel rel-null" d="M250,196 H310 V90 H370"/>
+  <path class="rel rel-null" d="M310,196 V300 H370"/>
+  <path class="rel" d="M310,300 V494 H680 V346 H720"/>
+  <path class="rel" d="M600,66 H660 V90 H720"/>
+  <text class="rel-lbl" x="316" y="128">1 → N</text>
+  <text class="rel-lbl" x="316" y="262">1 → N</text>
+  <text class="rel-lbl" x="560" y="508">1 → N  (new)</text>
+  <text class="rel-lbl" x="664" y="56">1 → N</text>
+
+  <!-- RULE_FLOW (changed) -->
+  <g transform="translate(20,150)">
+    <rect class="tb-box tb-chg" width="230" height="178" rx="4"/>
+    <rect class="tb-head-chg" x="1" y="1" width="228" height="32" rx="3"/>
+    <text class="tb-name" x="12" y="22">RULE_FLOW</text><text class="tb-key" x="168" y="22">CHANGED</text>
+    <text class="tb-key" x="12" y="54">PK</text><text class="tb-col" x="40" y="54">ID</text>
+    <text class="tb-key" x="12" y="78">UK</text><text class="tb-col" x="40" y="78">FLOW_CODE</text>
+    <text class="tb-key" x="12" y="102">UK</text><text class="tb-col" x="40" y="102">REQUEST_CLASS</text>
+    <text class="tb-col" x="40" y="126">FACT_TYPE  (nullable)</text>
+    <text class="tb-col" x="40" y="150">LABEL</text>
+    <text class="tb-col" x="40" y="172">ACTIVE</text>
+  </g>
+
+  <!-- RULE_GROUP -->
+  <g transform="translate(370,20)">
+    <rect class="tb-box" width="230" height="178" rx="4"/>
+    <rect class="tb-head" x="1" y="1" width="228" height="32" rx="3"/>
+    <text class="tb-name" x="12" y="22">RULE_GROUP</text>
+    <text class="tb-key" x="12" y="54">PK</text><text class="tb-col" x="40" y="54">ID</text>
+    <text class="tb-key" x="12" y="78">FK</text><text class="tb-col" x="40" y="78">FLOW_ID  (NULL = shared)</text>
+    <text class="tb-col" x="40" y="102">GROUP_CODE</text>
+    <text class="tb-col" x="40" y="126">ORDER_NO</text>
+    <text class="tb-col" x="40" y="150">ACTIVE</text>
+    <text class="tb-col" x="40" y="172">+ 4 approval columns</text>
+  </g>
+
+  <!-- RULE_DEFINITION -->
+  <g transform="translate(720,20)">
+    <rect class="tb-box" width="240" height="226" rx="4"/>
+    <rect class="tb-head" x="1" y="1" width="238" height="32" rx="3"/>
+    <text class="tb-name" x="12" y="22">RULE_DEFINITION</text>
+    <text class="tb-key" x="12" y="54">PK</text><text class="tb-col" x="40" y="54">ID</text>
+    <text class="tb-key" x="12" y="78">FK</text><text class="tb-col" x="40" y="78">GROUP_ID</text>
+    <text class="tb-col" x="40" y="102">RULE_NAME</text>
+    <text class="tb-col" x="40" y="126">SOURCE_TYPE</text>
+    <text class="tb-col" x="40" y="150">SOURCE_JSON</text>
+    <text class="tb-col" x="40" y="174">DRL_TEXT  (new form)</text>
+    <text class="tb-col" x="40" y="198">VERSION_NO, ACTIVE, …</text>
+    <text class="tb-col" x="40" y="220">+ 4 approval columns</text>
+  </g>
+
+  <!-- RULE_FIELD_CATALOG -->
+  <g transform="translate(370,230)">
+    <rect class="tb-box" width="230" height="178" rx="4"/>
+    <rect class="tb-head" x="1" y="1" width="228" height="32" rx="3"/>
+    <text class="tb-name" x="12" y="22">RULE_FIELD_CATALOG</text>
+    <text class="tb-key" x="12" y="54">PK</text><text class="tb-col" x="40" y="54">ID</text>
+    <text class="tb-key" x="12" y="78">FK</text><text class="tb-col" x="40" y="78">FLOW_ID  (NULL = shared)</text>
+    <text class="tb-col" x="40" y="102">FIELD_KEY</text>
+    <text class="tb-col" x="40" y="126">DATA_TYPE</text>
+    <text class="tb-col" x="40" y="150">DRL_PATH</text>
+    <text class="tb-col" x="40" y="172">ALLOWED_OPS / VALUES</text>
+  </g>
+
+  <!-- RULE_FLOW_LOOKUP (new) -->
+  <g transform="translate(720,272)">
+    <rect class="tb-box tb-new" width="240" height="210" rx="4"/>
+    <rect class="tb-head-new" x="1" y="1" width="238" height="32" rx="3"/>
+    <text class="tb-name" x="12" y="22">RULE_FLOW_LOOKUP</text><text class="tb-key" x="196" y="22">NEW</text>
+    <text class="tb-key" x="12" y="54">PK</text><text class="tb-col" x="40" y="54">ID</text>
+    <text class="tb-key" x="12" y="78">FK</text><text class="tb-col" x="40" y="78">FLOW_ID</text>
+    <text class="tb-col" x="40" y="102">SERVICE_CLASS  (lookup)</text>
+    <text class="tb-col" x="40" y="126">METHOD_NAME    (lookup)</text>
+    <text class="tb-col" x="40" y="150">PARAM_DTO      (lookup)</text>
+    <text class="tb-col" x="40" y="174">PROVIDED_TYPE  (provided)</text>
+    <text class="tb-key" x="12" y="198">UK</text><text class="tb-col" x="40" y="198">TARGET_NAME</text>
+  </g>
+</svg>
+  </div>
+  <div class="er-legend"><span>Foreign key, not null</span><span class="n">Foreign key, nullable (NULL = shared by every flow)</span><span class="bn">New table</span><span class="bc">Changed table</span></div>
+
+  <p class="tcap">Table 3.1. The five tables in 4.0.0</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Table</th><th>Holds</th><th>Change in 4.0.0</th></tr></thead>
+    <tbody>
+      <tr class="chg"><td><code>RULE_FLOW</code></td><td>One row per flow: routing key</td><td><code>FACT_TYPE</code> becomes nullable and is no longer read <span class="dec dec-prop">Proposed</span></td></tr>
+      <tr><td><code>RULE_GROUP</code></td><td>A flow's ordered agenda groups</td><td>None</td></tr>
+      <tr><td><code>RULE_DEFINITION</code></td><td>The rules</td><td>No column change. Builder <code>DRL_TEXT</code> is generated in the map form (Chapter 6)</td></tr>
+      <tr><td><code>RULE_FIELD_CATALOG</code></td><td>Fields rule authors can pick</td><td>None. <code>DRL_PATH</code> keeps the 3.0.2 form</td></tr>
+      <tr class="new"><td><code>RULE_FLOW_LOOKUP</code></td><td>Which lookup methods build a flow's context, and which values the caller provides</td><td>New <span class="dec dec-ok">Decided</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="s3-2"><span class="sn">3.2.</span> RULE_FLOW</h3>
+  <p>The flow master and router. <code>REQUEST_CLASS</code> stays the routing key: <code>execute(request)</code> looks up <code>request.getClass().getName()</code> here.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>ID</code></td><td class="ty">NUMBER(19)</td><td>No</td><td>Primary key, from <code>RULE_FLOW_SEQ</code></td></tr>
+      <tr><td><code>FLOW_CODE</code></td><td class="ty">VARCHAR2(255)</td><td>No</td><td>Unique flow code, e.g. <code>TRANSFER_TRANSACTION</code></td></tr>
+      <tr><td><code>REQUEST_CLASS</code></td><td class="ty">VARCHAR2(500)</td><td>Yes</td><td>Unique FQN of the request class. The routing key.</td></tr>
+      <tr class="chg"><td><code>FACT_TYPE</code></td><td class="ty">VARCHAR2(500)</td><td><strong>Yes</strong> (was No)</td><td>3.0.2: the context class the generated DRL matched. 4.0.0: not read; the fact is always the context map. Kept for migration, dropped in a later release.</td></tr>
+      <tr><td><code>LABEL</code></td><td class="ty">VARCHAR2(255)</td><td>Yes</td><td>Display name</td></tr>
+      <tr><td><code>ACTIVE</code></td><td class="ty">NUMBER(1)</td><td>No</td><td>0 = flow runs no rules and no lookups</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tcap">Example data</p>
+  <div class="tbl small"><table>
+    <thead><tr><th>ID</th><th>FLOW_CODE</th><th>REQUEST_CLASS</th><th>FACT_TYPE</th><th>LABEL</th><th>ACTIVE</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class="mono">TRANSFER_TRANSACTION</td><td class="wrapcode">com.leads.transfer.dto.TransactionRequest</td><td>NULL</td><td>Transfer Transaction</td><td>1</td></tr>
+      <tr><td>2</td><td class="mono">LOAN_APPLICATION</td><td class="wrapcode">com.leads.transfer.dto.LoanRequest</td><td>NULL</td><td>Loan Application</td><td>1</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="s3-3"><span class="sn">3.3.</span> RULE_GROUP</h3>
+  <p>Unchanged from 3.0.2, including the four approval columns (<code>RECORD_USER_ID</code>, <code>RECORD_DT</code>, <code>ACTION_TYPE</code>, <code>APPROVE_FLAG</code>). Shared groups (<code>FLOW_ID</code> NULL) still fire first in every flow, but builder rules cannot live in them and hand-written DRL is out of scope, so a shared group has no effect in 4.0.0.</p>
+  <p class="tcap">Example data</p>
+  <div class="tbl small"><table>
+    <thead><tr><th>ID</th><th>FLOW_ID</th><th>GROUP_CODE</th><th>ORDER_NO</th><th>ACTIVE</th><th>Firing order</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>NULL</td><td class="mono">COMMON</td><td>1</td><td>1</td><td>First in every flow (empty)</td></tr>
+      <tr><td>2</td><td>1</td><td class="mono">TRANSFER</td><td>2</td><td>1</td><td>Transfer, stage 1</td></tr>
+      <tr><td>3</td><td>1</td><td class="mono">COMPLIANCE</td><td>3</td><td>1</td><td>Transfer, stage 2</td></tr>
+      <tr><td>4</td><td>2</td><td class="mono">LOAN</td><td>2</td><td>1</td><td>Loan, stage 1</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="s3-4"><span class="sn">3.4.</span> RULE_DEFINITION</h3>
+  <p>No column changes. <code>SOURCE_JSON</code> keeps the 3.0.2 builder shape, so the Rule Builder UIs need no change. What changes is the <code>DRL_TEXT</code> the generator writes for builder rules: it matches a <code>java.util.Map</code> and reads each root through a typed cast.</p>
+  <p class="tcap">Example data</p>
+  <div class="tbl small"><table>
+    <thead><tr><th>ID</th><th>GROUP_ID</th><th>RULE_NAME</th><th>SOURCE_TYPE</th><th>VERSION_NO</th><th>ACTIVE</th></tr></thead>
+    <tbody>
+      <tr><td>10</td><td>2</td><td>Block over-limit debit-restricted BDT transaction</td><td class="mono">BUILDER</td><td>1</td><td>1</td></tr>
+      <tr><td>11</td><td>3</td><td>Block transfer to a frozen account</td><td class="mono">BUILDER</td><td>1</td><td>1</td></tr>
+      <tr><td>12</td><td>4</td><td>Block loan below credit-score threshold</td><td class="mono">BUILDER</td><td>1</td><td>1</td></tr>
+    </tbody>
+  </table></div>
+  <p>Rule 10, <code>SOURCE_JSON</code> (unchanged format):</p>
+<div class="code"><div class="code-head"><span class="lang">json</span><span class="file">RULE_DEFINITION.SOURCE_JSON, id 10</span><button class="copy" type="button">Copy</button></div><pre>{
+  <span class="s">"ruleName"</span>: <span class="s">"Block over-limit debit-restricted BDT transaction"</span>,
+  <span class="s">"flow"</span>: <span class="s">"TRANSFER_TRANSACTION"</span>, <span class="s">"agendaGroup"</span>: <span class="s">"TRANSFER"</span>, <span class="s">"salience"</span>: 10,
+  <span class="s">"conditionTree"</span>: { <span class="s">"type"</span>: <span class="s">"GROUP"</span>, <span class="s">"operator"</span>: <span class="s">"AND"</span>, <span class="s">"children"</span>: [
+    { <span class="s">"type"</span>: <span class="s">"CONDITION"</span>, <span class="s">"field"</span>: <span class="s">"transaction.currency"</span>, <span class="s">"operator"</span>: <span class="s">"=="</span>, <span class="s">"value"</span>: <span class="s">"BDT"</span> },
+    { <span class="s">"type"</span>: <span class="s">"CONDITION"</span>, <span class="s">"field"</span>: <span class="s">"product.drRes"</span>,        <span class="s">"operator"</span>: <span class="s">"=="</span>, <span class="s">"value"</span>: 1 },
+    { <span class="s">"type"</span>: <span class="s">"CONDITION"</span>, <span class="s">"field"</span>: <span class="s">"transaction.amount"</span>,   <span class="s">"operator"</span>: <span class="s">"&gt;"</span>,  <span class="s">"valueField"</span>: <span class="s">"userLimit.limit"</span> }
+  ]},
+  <span class="s">"then"</span>: { <span class="s">"decision"</span>: <span class="s">"block"</span>, <span class="s">"message"</span>: <span class="s">"Blocked: amount exceeds limit on a debit-restricted BDT account"</span> }
+}</pre></div>
+  <p>Rule 10, <code>DRL_TEXT</code>, 3.0.2 form and 4.0.0 form:</p>
+  <div class="cmp">
+    <div><div class="cap">3.0.2 — matches the developer's context class</div>
+<div class="code"><pre>$ctx : com.leads.transfer.model.ValidationContext(
+    (transaction.currency == <span class="s">"BDT"</span>
+     &amp;&amp; product!.drRes == 1
+     &amp;&amp; transaction.amount &gt; userLimit!.limit)
+)</pre></div></div>
+    <div><div class="cap">4.0.0 — matches the context map</div>
+<div class="code"><pre>$ctx : java.util.Map(
+    (( this[<span class="s">"transaction"</span>] != <span class="k">null</span>
+       &amp;&amp; ((Transaction) this[<span class="s">"transaction"</span>]).currency == <span class="s">"BDT"</span> )
+     &amp;&amp; ( this[<span class="s">"product"</span>] != <span class="k">null</span>
+       &amp;&amp; ((Product) this[<span class="s">"product"</span>]).drRes == 1 )
+     &amp;&amp; ( this[<span class="s">"transaction"</span>] != <span class="k">null</span> &amp;&amp; this[<span class="s">"userLimit"</span>] != <span class="k">null</span>
+       &amp;&amp; ((Transaction) this[<span class="s">"transaction"</span>]).amount
+          &gt; ((UserLimit) this[<span class="s">"userLimit"</span>]).limit ))
+)</pre></div></div>
+  </div>
+  <p>Class names are shortened above for width; the generator writes fully qualified names in the casts (Chapter 6). The <code>then</code> part is unchanged: <code>result.block("…");</code>.</p>
+
+  <h3 id="s3-5"><span class="sn">3.5.</span> RULE_FIELD_CATALOG</h3>
+  <p>Unchanged. Rule authors still pick <code>userLimit.limit</code>; <code>DRL_PATH</code> still says <code>userLimit!.limit</code>. The first segment of <code>DRL_PATH</code> must now equal the <code>TARGET_NAME</code> of one of the flow's lookup rows; the generator turns the rest of the path into the map form.</p>
+  <p class="tcap">Example data</p>
+  <div class="tbl small"><table>
+    <thead><tr><th>ID</th><th>FLOW_ID</th><th>FIELD_KEY</th><th>LABEL</th><th>DATA_TYPE</th><th>DRL_PATH</th><th>Root (lookup row id)</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>NULL</td><td class="mono">user.kycVerified</td><td>KYC Verified</td><td>BOOLEAN</td><td class="mono">user!.kycVerified</td><td><code>user</code> (2, 9)</td></tr>
+      <tr><td>2</td><td>1</td><td class="mono">transaction.amount</td><td>Transaction Amount</td><td>NUMBER</td><td class="mono">transaction.amount</td><td><code>transaction</code> (1)</td></tr>
+      <tr><td>3</td><td>1</td><td class="mono">transaction.currency</td><td>Currency</td><td>ENUM</td><td class="mono">transaction.currency</td><td><code>transaction</code> (1)</td></tr>
+      <tr><td>4</td><td>1</td><td class="mono">userLimit.limit</td><td>User Limit</td><td>NUMBER</td><td class="mono">userLimit!.limit</td><td><code>userLimit</code> (3)</td></tr>
+      <tr><td>5</td><td>1</td><td class="mono">product.drRes</td><td>Debit Restricted</td><td>BOOLEAN</td><td class="mono">product!.drRes</td><td><code>product</code> (4)</td></tr>
+      <tr><td>6</td><td>1</td><td class="mono">sourceAccount.balance</td><td>Source Balance</td><td>NUMBER</td><td class="mono">sourceAccount!.balance</td><td><code>sourceAccount</code> (5)</td></tr>
+      <tr><td>7</td><td>1</td><td class="mono">destinationAccount.status</td><td>Destination Status</td><td>ENUM</td><td class="mono">destinationAccount!.status</td><td><code>destinationAccount</code> (6)</td></tr>
+      <tr class="new"><td>10</td><td>1</td><td class="mono">fxQuote.spread</td><td>FX Spread</td><td>NUMBER</td><td class="mono">fxQuote!.spread</td><td><code>fxQuote</code> (11, provided)</td></tr>
+      <tr><td>8</td><td>2</td><td class="mono">customer.creditScore</td><td>Credit Score</td><td>NUMBER</td><td class="mono">customer!.creditScore</td><td><code>customer</code> (10)</td></tr>
+      <tr><td>9</td><td>2</td><td class="mono">loan.amount</td><td>Loan Amount</td><td>NUMBER</td><td class="mono">loan.amount</td><td><code>loan</code> (8)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="adm note"><span class="ic" aria-hidden="true">i</span><div><div class="t">Note</div><p>The <code>!.</code> after the root is no longer needed for null safety, because the generator adds an explicit null check per root (6.2). Existing catalog rows keep working; <code>!.</code> after a nested segment (<code>userLimit!.policy!.tier</code>) is still honoured.</p></div></div>
+
+  <h3 id="s3-6"><span class="sn">3.6.</span> RULE_FLOW_LOOKUP (new)</h3>
+  <p>One row per context entry of a flow. A row is one of two kinds <span class="dec dec-ok">Decided</span>:</p>
+  <ul>
+    <li><strong>Lookup row</strong>: the library calls a method to get the value. <code>SERVICE_CLASS</code> + <code>METHOD_NAME</code> + <code>PARAM_DTO</code> name the method exactly; the method name is needed because one service may have several methods that take the same DTO (<code>user(GetUser)</code> and <code>userKyc(GetUser)</code>).</li>
+    <li><strong>Provided row</strong>: the caller passes the value in <code>execute(request, provided)</code> (5.6). The row only declares its key and its class in <code>PROVIDED_TYPE</code>, so the DRL generator can write a typed cast and a misspelt field fails at rule save.</li>
+  </ul>
+  <p><code>TARGET_NAME</code>, the map key, is mandatory for both kinds; the library never derives a name from a return type.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>ID</code></td><td class="ty">NUMBER(19)</td><td>No</td><td>Primary key, from <code>RULE_FLOW_LOOKUP_SEQ</code></td></tr>
+      <tr><td><code>FLOW_ID</code></td><td class="ty">NUMBER(19)</td><td>No</td><td>FK to <code>RULE_FLOW.ID</code>. A lookup always belongs to one flow; there are no shared lookups.</td></tr>
+      <tr><td><code>SERVICE_CLASS</code></td><td class="ty">VARCHAR2(500)</td><td>Lookup: No<br>Provided: NULL</td><td>FQN of the Spring bean class that holds the lookup method</td></tr>
+      <tr><td><code>METHOD_NAME</code></td><td class="ty">VARCHAR2(200)</td><td>Lookup: No<br>Provided: NULL</td><td>Name of the lookup method in <code>SERVICE_CLASS</code>, e.g. <code>userKyc</code></td></tr>
+      <tr><td><code>PARAM_DTO</code></td><td class="ty">VARCHAR2(500)</td><td>Lookup: No<br>Provided: NULL</td><td>FQN of the method's single parameter type</td></tr>
+      <tr class="new"><td><code>PROVIDED_TYPE</code></td><td class="ty">VARCHAR2(500)</td><td>Lookup: NULL<br>Provided: No</td><td>FQN of the class the caller passes under <code>TARGET_NAME</code>, e.g. <code>com.leads.transfer.pricing.FxQuote</code></td></tr>
+      <tr class="new"><td><code>TARGET_NAME</code></td><td class="ty">VARCHAR2(100)</td><td><strong>No</strong></td><td>Map key for the result and first segment of the catalog paths that read it, e.g. <code>userKyc</code>. A Java identifier (4.3).</td></tr>
+    </tbody>
+  </table></div>
+  <p class="hd">Constraints</p>
+  <ul>
+    <li><code>PK_RULE_FLOW_LOOKUP</code> on <code>ID</code>.</li>
+    <li><code>FK_RULE_FLOW_LOOKUP_FLOW</code>: <code>FLOW_ID</code> → <code>RULE_FLOW(ID)</code>.</li>
+    <li><code>CK_RULE_FLOW_LOOKUP_KIND</code>: either all three method columns are set and <code>PROVIDED_TYPE</code> is NULL (lookup row), or all three are NULL and <code>PROVIDED_TYPE</code> is set (provided row).</li>
+    <li><code>UK_RULE_FLOW_LOOKUP_TARGET</code> on <code>(FLOW_ID, TARGET_NAME)</code>: two rows of one flow cannot write the same map key, whatever their kind. Because <code>TARGET_NAME</code> is mandatory, the database enforces this; the registry repeats the check with a readable message (4.5).</li>
+    <li>No unique key on the method columns. In Oracle a composite unique key treats <code>(1, NULL, NULL, NULL)</code> twice as a duplicate, which would allow only one provided row per flow. The registry rejects the same method registered twice in a flow instead (4.5).</li>
+  </ul>
+  <p class="tcap">Example data — package prefix <code>com.leads.transfer.lookup</code> shortened to <code>…lookup</code></p>
+  <div class="tbl small"><table>
+    <thead><tr><th>ID</th><th>FLOW_ID</th><th>SERVICE_CLASS</th><th>METHOD_NAME</th><th>PARAM_DTO</th><th>PROVIDED_TYPE</th><th>TARGET_NAME</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>1</td><td class="wrapcode">…lookup.TransactionLookupService</td><td class="mono">transaction</td><td class="wrapcode">…lookup.dto.Transaction</td><td>NULL</td><td class="mono">transaction</td></tr>
+      <tr><td>2</td><td>1</td><td class="wrapcode">…lookup.UserLookupService</td><td class="mono">user</td><td class="wrapcode">…lookup.dto.GetUser</td><td>NULL</td><td class="mono">user</td></tr>
+      <tr><td>3</td><td>1</td><td class="wrapcode">…lookup.LimitLookupService</td><td class="mono">userLimit</td><td class="wrapcode">…lookup.dto.GetUserLimit</td><td>NULL</td><td class="mono">userLimit</td></tr>
+      <tr><td>4</td><td>1</td><td class="wrapcode">…lookup.ProductLookupService</td><td class="mono">product</td><td class="wrapcode">…lookup.dto.GetProduct</td><td>NULL</td><td class="mono">product</td></tr>
+      <tr><td>5</td><td>1</td><td class="wrapcode">…lookup.AccountLookupService</td><td class="mono">sourceAccount</td><td class="wrapcode">…lookup.dto.GetSourceAccount</td><td>NULL</td><td class="mono">sourceAccount</td></tr>
+      <tr><td>6</td><td>1</td><td class="wrapcode">…lookup.AccountLookupService</td><td class="mono">destinationAccount</td><td class="wrapcode">…lookup.dto.GetDestinationAccount</td><td>NULL</td><td class="mono">destinationAccount</td></tr>
+      <tr><td>7</td><td>1</td><td class="wrapcode">…lookup.UserLookupService</td><td class="mono">userKyc</td><td class="wrapcode">…lookup.dto.GetUser</td><td>NULL</td><td class="mono">userKyc</td></tr>
+      <tr><td>8</td><td>2</td><td class="wrapcode">…lookup.LoanLookupService</td><td class="mono">loan</td><td class="wrapcode">…lookup.dto.Loan</td><td>NULL</td><td class="mono">loan</td></tr>
+      <tr><td>9</td><td>2</td><td class="wrapcode">…lookup.UserLookupService</td><td class="mono">user</td><td class="wrapcode">…lookup.dto.GetUser</td><td>NULL</td><td class="mono">user</td></tr>
+      <tr><td>10</td><td>2</td><td class="wrapcode">…lookup.CustomerLookupService</td><td class="mono">customer</td><td class="wrapcode">…lookup.dto.GetCustomer</td><td>NULL</td><td class="mono">customer</td></tr>
+          <tr class="new"><td>11</td><td>1</td><td>NULL</td><td>NULL</td><td>NULL</td><td class="wrapcode">com.leads.transfer.pricing.FxQuote</td><td class="mono">fxQuote</td></tr>
+    </tbody>
+  </table></div>
+  <p>Rows 5 and 6: one service, two methods, both returning <code>Account</code>; their <code>TARGET_NAME</code>s keep the results apart. Rows 2 and 7: one service, two methods taking the same DTO <code>GetUser</code>; <code>METHOD_NAME</code> says which method each row calls. Rows 2 and 9: the same lookup reused by two flows, one row per flow. Row 11 is a provided row: the transfer service computes an <code>FxQuote</code> before it calls the engine and passes it in; the library never looks it up.</p>
+  <div class="adm note"><span class="ic" aria-hidden="true">i</span><div><div class="t">Note</div><p>Rows are delivered by the service's seed script (a database migration shipped with the release), like catalog rows <span class="dec dec-ok">Decided</span>. The admin API in 8.1 exists for development and corrections. Lookup changes are not gated by maker-checker approval <span class="dec dec-prop">Proposed</span>, matching the field catalog.</p></div></div>
+  <div class="adm warn"><span class="ic" aria-hidden="true">!</span><div><div class="t">Warning</div><p>In 4.0.0 the registry calls <strong>any</strong> public method that matches a row, with request data in its DTO <span class="dec dec-def">Deferred</span>. A row that points at a method which writes data (for example <code>closeAccount(CloseAccount)</code>) would run that method on every request of the flow. Only register read-only lookup methods until the whitelist in Chapter 11 is added.</p></div></div>
+
+  <h3 id="s3-7"><span class="sn">3.7.</span> DDL and migration</h3>
+  <p>For a new installation, add the block below to <code>schema-oracle.sql</code> after <code>RULE_FLOW</code>. For an existing 3.0.x schema, run it once as a migration together with the <code>ALTER</code>.</p>
+<div class="code"><div class="code-head"><span class="lang">sql</span><span class="file">V4_0_0__rule_flow_lookup.sql (Oracle)</span><button class="copy" type="button">Copy</button></div><pre><span class="c">-- 1) FACT_TYPE is no longer read by 4.0.0</span>
+ALTER TABLE RULE_FLOW MODIFY (FACT_TYPE NULL);
+
+<span class="c">-- 2) lookup rows: which lookup methods build a flow's context</span>
+CREATE TABLE RULE_FLOW_LOOKUP (
+    ID            NUMBER(19)    NOT NULL,
+    FLOW_ID       NUMBER(19)    NOT NULL,
+    SERVICE_CLASS VARCHAR2(500),
+    METHOD_NAME   VARCHAR2(200),
+    PARAM_DTO     VARCHAR2(500),
+    PROVIDED_TYPE VARCHAR2(500),
+    TARGET_NAME   VARCHAR2(100) NOT NULL,
+    CONSTRAINT PK_RULE_FLOW_LOOKUP PRIMARY KEY (ID),
+    CONSTRAINT FK_RULE_FLOW_LOOKUP_FLOW FOREIGN KEY (FLOW_ID) REFERENCES RULE_FLOW (ID),
+    CONSTRAINT UK_RULE_FLOW_LOOKUP_TARGET UNIQUE (FLOW_ID, TARGET_NAME),
+    CONSTRAINT CK_RULE_FLOW_LOOKUP_KIND CHECK (
+        (SERVICE_CLASS IS NOT NULL AND METHOD_NAME IS NOT NULL AND PARAM_DTO IS NOT NULL AND PROVIDED_TYPE IS NULL)
+     OR (SERVICE_CLASS IS NULL AND METHOD_NAME IS NULL AND PARAM_DTO IS NULL AND PROVIDED_TYPE IS NOT NULL))
+);
+CREATE SEQUENCE RULE_FLOW_LOOKUP_SEQ START WITH 1 INCREMENT BY 1 NOCACHE;
+CREATE INDEX IX_RULE_FLOW_LOOKUP_FLOW ON RULE_FLOW_LOOKUP (FLOW_ID);</pre></div>
+<div class="code"><div class="code-head"><span class="lang">sql</span><span class="file">V4_0_0__rule_flow_lookup.sql (PostgreSQL)</span><button class="copy" type="button">Copy</button></div><pre>ALTER TABLE rule_flow ALTER COLUMN fact_type DROP NOT NULL;
+
+CREATE TABLE rule_flow_lookup (
+    id            BIGINT       NOT NULL,
+    flow_id       BIGINT       NOT NULL,
+    service_class VARCHAR(500),
+    method_name   VARCHAR(200),
+    param_dto     VARCHAR(500),
+    provided_type VARCHAR(500),
+    target_name   VARCHAR(100) NOT NULL,
+    CONSTRAINT pk_rule_flow_lookup PRIMARY KEY (id),
+    CONSTRAINT fk_rule_flow_lookup_flow FOREIGN KEY (flow_id) REFERENCES rule_flow (id),
+    CONSTRAINT uk_rule_flow_lookup_target UNIQUE (flow_id, target_name),
+    CONSTRAINT ck_rule_flow_lookup_kind CHECK (
+        (service_class IS NOT NULL AND method_name IS NOT NULL AND param_dto IS NOT NULL AND provided_type IS NULL)
+     OR (service_class IS NULL AND method_name IS NULL AND param_dto IS NULL AND provided_type IS NOT NULL))
+);
+CREATE SEQUENCE rule_flow_lookup_seq START WITH 1 INCREMENT BY 1;
+CREATE INDEX ix_rule_flow_lookup_flow ON rule_flow_lookup (flow_id);</pre></div>
+  <p>A service's seed script then inserts its rows. The transfer rows from 3.6:</p>
+<div class="code tall"><div class="code-head"><span class="lang">sql</span><span class="file">V4_0_0__transfer_lookups.sql (Oracle, service seed)</span><button class="copy" type="button">Copy</button></div><pre>INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, PARAM_DTO, PROVIDED_TYPE, TARGET_NAME) VALUES
+  (RULE_FLOW_LOOKUP_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = <span class="s">'TRANSFER_TRANSACTION'</span>),
+   <span class="s">'com.leads.transfer.lookup.TransactionLookupService'</span>, <span class="s">'transaction'</span>,
+   <span class="s">'com.leads.transfer.lookup.dto.Transaction'</span>, NULL, <span class="s">'transaction'</span>);
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, PARAM_DTO, PROVIDED_TYPE, TARGET_NAME) VALUES
+  (RULE_FLOW_LOOKUP_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = <span class="s">'TRANSFER_TRANSACTION'</span>),
+   <span class="s">'com.leads.transfer.lookup.UserLookupService'</span>, <span class="s">'user'</span>,
+   <span class="s">'com.leads.transfer.lookup.dto.GetUser'</span>, NULL, <span class="s">'user'</span>);
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, PARAM_DTO, PROVIDED_TYPE, TARGET_NAME) VALUES
+  (RULE_FLOW_LOOKUP_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = <span class="s">'TRANSFER_TRANSACTION'</span>),
+   <span class="s">'com.leads.transfer.lookup.LimitLookupService'</span>, <span class="s">'userLimit'</span>,
+   <span class="s">'com.leads.transfer.lookup.dto.GetUserLimit'</span>, NULL, <span class="s">'userLimit'</span>);
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, PARAM_DTO, PROVIDED_TYPE, TARGET_NAME) VALUES
+  (RULE_FLOW_LOOKUP_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = <span class="s">'TRANSFER_TRANSACTION'</span>),
+   <span class="s">'com.leads.transfer.lookup.ProductLookupService'</span>, <span class="s">'product'</span>,
+   <span class="s">'com.leads.transfer.lookup.dto.GetProduct'</span>, NULL, <span class="s">'product'</span>);
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, PARAM_DTO, PROVIDED_TYPE, TARGET_NAME) VALUES
+  (RULE_FLOW_LOOKUP_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = <span class="s">'TRANSFER_TRANSACTION'</span>),
+   <span class="s">'com.leads.transfer.lookup.AccountLookupService'</span>, <span class="s">'sourceAccount'</span>,
+   <span class="s">'com.leads.transfer.lookup.dto.GetSourceAccount'</span>, NULL, <span class="s">'sourceAccount'</span>);
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, PARAM_DTO, PROVIDED_TYPE, TARGET_NAME) VALUES
+  (RULE_FLOW_LOOKUP_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = <span class="s">'TRANSFER_TRANSACTION'</span>),
+   <span class="s">'com.leads.transfer.lookup.AccountLookupService'</span>, <span class="s">'destinationAccount'</span>,
+   <span class="s">'com.leads.transfer.lookup.dto.GetDestinationAccount'</span>, NULL, <span class="s">'destinationAccount'</span>);
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, PARAM_DTO, PROVIDED_TYPE, TARGET_NAME) VALUES
+  (RULE_FLOW_LOOKUP_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = <span class="s">'TRANSFER_TRANSACTION'</span>),
+   <span class="s">'com.leads.transfer.lookup.UserLookupService'</span>, <span class="s">'userKyc'</span>,
+   <span class="s">'com.leads.transfer.lookup.dto.GetUser'</span>, NULL, <span class="s">'userKyc'</span>);
+<span class="c">-- provided row: the service passes an FxQuote in execute(request, provided)</span>
+INSERT INTO RULE_FLOW_LOOKUP (ID, FLOW_ID, SERVICE_CLASS, METHOD_NAME, PARAM_DTO, PROVIDED_TYPE, TARGET_NAME) VALUES
+  (RULE_FLOW_LOOKUP_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = <span class="s">'TRANSFER_TRANSACTION'</span>),
+   NULL, NULL, NULL, <span class="s">'com.leads.transfer.pricing.FxQuote'</span>, <span class="s">'fxQuote'</span>);
+COMMIT;</pre></div>
+  <div class="adm imp"><span class="ic" aria-hidden="true">!</span><div><div class="t">Important</div><p>Run the lookup seed <strong>before</strong> the first 4.0.0 start of a service that has builder rules. At startup the library regenerates every builder rule in the map form, and a rule whose root has no lookup row cannot be generated (6.4).</p></div></div>
+</section>
+
+<!-- ============ 4 REGISTRY ============ -->
+<section id="registry">
+  <h2><span class="chap">Chapter 4.</span> The lookup registry</h2>
+  <p class="intro">The registry turns database rows into ready-to-call lookups. All reflection, class loading and validation happens here, once. A request only reads the result.</p>
+
+  <h3 id="s4-1"><span class="sn">4.1.</span> When it is built</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Moment</th><th>Scope</th><th>On error</th></tr></thead>
+    <tbody>
+      <tr><td>Application startup</td><td>All rows of all flows</td><td>Startup fails with every problem listed <span class="dec dec-prop">Proposed</span></td></tr>
+      <tr><td><code>POST /admin/flows/{flowCode}/lookups</code></td><td>The new row, checked against the flow's existing rows</td><td>400; nothing is saved</td></tr>
+      <tr><td><code>DELETE /admin/lookups/{id}</code></td><td>The flow of the deleted row</td><td>409 when an active rule reads its root (8.1)</td></tr>
+      <tr><td><code>POST /admin/flows/reload</code></td><td>All rows of all flows</td><td>The old registry stays live; the error is returned</td></tr>
+    </tbody>
+  </table></div>
+  <p>The registry must be built <strong>before</strong> the rule base, because the DRL generator needs each root's Java type (Chapter 6). Order at startup:</p>
+  <ol class="steps">
+    <li><p><code>LookupRegistry</code> resolves classes, methods, roots and copy plans. Bean <em>instances</em> are fetched lazily on first use <span class="dec dec-prop">Proposed</span>, so the registry does not force lookup beans to be created early and cannot create init-order cycles.</p></li>
+    <li><p><code>DecisionFlowResolver</code> loads routing (unchanged).</p></li>
+    <li><p><code>BuilderDrlUpgrader</code> regenerates builder DRL with the registry's types (6.4).</p></li>
+    <li><p><code>RequiredDataResolver</code> computes roots per flow; <code>RuleBaseProvider</code> compiles and swaps in the rule base.</p></li>
+  </ol>
+  <p>Constructor injection gives this order: <code>RuleBaseProvider</code> and <code>BuilderDrlUpgrader</code> depend on <code>LookupRegistry</code>.</p>
+
+  <h3 id="s4-2"><span class="sn">4.2.</span> Resolving one row</h3>
+  <p>Row 3 from 3.6 (<code>LimitLookupService</code>, <code>userLimit</code>, <code>GetUserLimit</code>, target <code>userLimit</code>) is resolved in seven steps:</p>
+  <ol class="steps">
+    <li><p><strong>Load the service class.</strong> <code>ClassUtils.forName(SERVICE_CLASS, appClassLoader)</code>. The application class loader is required: under a Spring Boot fat jar, the library's own loader cannot see the service's classes.</p></li>
+    <li><p><strong>Load the DTO class</strong> the same way.</p></li>
+    <li><p><strong>Find the method.</strong> On <code>ClassUtils.getUserClass(serviceClass)</code> (so a CGLIB proxy class is unwrapped), take the public, non-static, non-bridge method from <code>getMethods()</code> named <code>METHOD_NAME</code>, with exactly one parameter whose type <em>equals</em> the DTO class and a non-<code>void</code> return type. Name plus parameter type identify one method, even when the service has overloads or several methods taking the same DTO.</p></li>
+    <li><p><strong>Make it callable on the proxy.</strong> <code>AopUtils.selectInvocableMethod(method, proxyType)</code>. The call must go through the Spring proxy, otherwise <code>@Transactional(readOnly = true)</code> on the lookup method is ignored. This also covers interface-based (JDK) proxies.</p></li>
+    <li><p><strong>Take the root</strong> from <code>TARGET_NAME</code> and check it (4.3). Keep the return type: the DRL generator needs it for the cast, not for naming.</p></li>
+    <li><p><strong>Build the copy plan</strong> from the flow's request class to the DTO (4.4).</p></li>
+    <li><p><strong>Check the flow as a whole:</strong> target names must be unique among the flow's rows.</p></li>
+  </ol>
+<div class="code"><div class="code-head"><span class="lang">java</span><span class="file">leads.ruleengine.core.lookup.LookupEntry</span><button class="copy" type="button">Copy</button></div><pre><span class="c">/** One resolved lookup row. Immutable; held by the registry, read per request. */</span>
+<span class="k">public record</span> LookupEntry(
+        Long rowId,
+        Long flowId,
+        String root,                  <span class="c">// TARGET_NAME, the map key, e.g. "userLimit"</span>
+        Class&lt;?&gt; serviceClass,        <span class="c">// LimitLookupService</span>
+        Class&lt;?&gt; dtoClass,            <span class="c">// GetUserLimit</span>
+        Method method,                <span class="c">// invocable on the proxy</span>
+        Class&lt;?&gt; returnType,          <span class="c">// UserLimit - used by the DRL generator for the cast</span>
+        CopyPlan copyPlan,            <span class="c">// request -&gt; DTO property copies</span>
+        Supplier&lt;Object&gt; bean) {      <span class="c">// lazy, cached bean lookup</span>
+}</pre></div>
+  <p><strong>A provided row</strong> (method columns NULL, <code>PROVIDED_TYPE</code> set) needs only two of these steps: load <code>PROVIDED_TYPE</code> with the application class loader, and check <code>TARGET_NAME</code> (4.3). There is no bean, no method and no copy plan. It becomes a <code>ProvidedEntry(rowId, flowId, root, type)</code>; its type feeds the DRL generator exactly like a lookup's return type.</p>
+  <p class="tcap">Table 4.1. Resolved registry for the transfer flow</p>
+  <div class="tbl small"><table>
+    <thead><tr><th>Row</th><th>Root</th><th>Method</th><th>Return type (cast in DRL)</th><th>Copied properties</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><code>transaction</code></td><td><code>TransactionLookupService.transaction</code></td><td><code>Transaction</code></td><td>all 10</td></tr>
+      <tr><td>2</td><td><code>user</code></td><td><code>UserLookupService.user</code></td><td><code>User</code></td><td><code>userId</code></td></tr>
+      <tr><td>3</td><td><code>userLimit</code></td><td><code>LimitLookupService.userLimit</code></td><td><code>UserLimit</code></td><td><code>userId</code>, <code>transactionMode</code></td></tr>
+      <tr><td>4</td><td><code>product</code></td><td><code>ProductLookupService.product</code></td><td><code>Product</code></td><td><code>sourceAccount</code></td></tr>
+      <tr><td>5</td><td><code>sourceAccount</code></td><td><code>AccountLookupService.sourceAccount</code></td><td><code>Account</code></td><td><code>sourceAccount</code></td></tr>
+      <tr><td>6</td><td><code>destinationAccount</code></td><td><code>AccountLookupService.destinationAccount</code></td><td><code>Account</code></td><td><code>destinationAccount</code></td></tr>
+      <tr><td>7</td><td><code>userKyc</code></td><td><code>UserLookupService.userKyc</code></td><td><code>KycProfile</code></td><td><code>userId</code></td></tr>
+      <tr class="new"><td>11</td><td><code>fxQuote</code></td><td>— (provided by the caller)</td><td><code>FxQuote</code> (<code>PROVIDED_TYPE</code>)</td><td>—</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="s4-3"><span class="sn">4.3.</span> The root comes from TARGET_NAME</h3>
+  <p>The root is the map key and the first segment of every catalog <code>drlPath</code> that reads the lookup. It is always the row's <code>TARGET_NAME</code> <span class="dec dec-ok">Decided</span>. The return type is never used to make a name, so two methods returning <code>Account</code>, a method returning <code>List&lt;Account&gt;</code> or one returning <code>BigDecimal</code> need no special handling.</p>
+  <ol>
+    <li><code>TARGET_NAME</code> is mandatory (<code>NOT NULL</code>).</li>
+    <li>It must be a Java identifier (<code>[A-Za-z_][A-Za-z0-9_]*</code>), because it appears in rule paths such as <code>userKyc.riskLevel</code>.</li>
+    <li>It must be unique within a flow (<code>UK_RULE_FLOW_LOOKUP_TARGET</code>). The same name in two flows is fine: each flow builds its own map.</li>
+    <li>An <code>Optional</code> return type is rejected <span class="dec dec-prop">Proposed</span>; the method should return the value or <code>null</code>, so the generated cast is to the real type.</li>
+  </ol>
+  <p class="tcap">Table 4.2. Examples</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Method</th><th>Returns</th><th><code>TARGET_NAME</code></th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td><code>user(GetUser)</code></td><td><code>User</code></td><td><code>user</code></td><td class="yes">Accepted</td></tr>
+      <tr><td><code>userKyc(GetUser)</code></td><td><code>KycProfile</code></td><td><code>userKyc</code></td><td class="yes">Accepted (same DTO as <code>user</code>, other method)</td></tr>
+      <tr><td><code>sourceAccount(GetSourceAccount)</code></td><td><code>Account</code></td><td><code>sourceAccount</code></td><td class="yes">Accepted</td></tr>
+      <tr><td><code>destinationAccount(GetDestinationAccount)</code></td><td><code>Account</code></td><td><code>sourceAccount</code></td><td class="no">Rejected: target name already used in the flow</td></tr>
+      <tr><td><code>fxRate(GetFxRate)</code></td><td><code>BigDecimal</code></td><td><code>fxRate</code></td><td class="yes">Accepted</td></tr>
+      <tr><td><code>user(GetUser)</code></td><td><code>User</code></td><td><code>user-profile</code></td><td class="no">Rejected: not a Java identifier</td></tr>
+      <tr><td><code>user(GetUser)</code></td><td><code>Optional&lt;User&gt;</code></td><td><code>user</code></td><td class="no">Rejected</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="s4-4"><span class="sn">4.4.</span> The DTO copy plan</h3>
+  <p>The DTO is filled from the request by property name, the way <code>BeanUtils.copyProperties</code> does it. The plan is computed once per row from two classes, the flow's <code>REQUEST_CLASS</code> and <code>PARAM_DTO</code>, and kept as a list of getter/setter pairs.</p>
+  <div class="mapgrid" role="img" aria-label="Copy plan from TransactionRequest to GetUserLimit">
+    <div class="side"><div class="hh">TransactionRequest</div>
+      <div class="ff hit">userId</div><div class="ff hit">transactionMode</div><div class="ff miss">debitCredit</div><div class="ff miss">sourceAccount</div><div class="ff miss">destinationAccount</div><div class="ff miss">currency</div><div class="ff miss">amount</div><div class="ff miss">channel · country · dailyTxnCount</div></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="side"><div class="hh">GetUserLimit</div>
+      <div class="ff hit">userId</div><div class="ff hit">transactionMode</div></div>
+  </div>
+  <p class="tcap">Table 4.3. Property matching rules</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Case</th><th>Example</th><th>Plan</th></tr></thead>
+    <tbody>
+      <tr><td>Same name, assignable type</td><td><code>String userId</code> → <code>String userId</code></td><td class="yes">Copied</td></tr>
+      <tr><td>Same name, primitive ↔ wrapper</td><td><code>Integer dailyTxnCount</code> → <code>int dailyTxnCount</code></td><td class="yes">Copied; a <code>null</code> source leaves the primitive at its default</td></tr>
+      <tr><td>Same name, incompatible type</td><td><code>String userId</code> → <code>Long userId</code></td><td class="no">Row rejected (4.5). No conversion in 4.0.0.</td></tr>
+      <tr><td>DTO property with no match in the request</td><td><code>GetCustomer.customerId</code>, request has <code>userId</code></td><td>WARN at build; stays <code>null</code></td></tr>
+      <tr><td>Request property with no match in the DTO</td><td><code>amount</code> for <code>GetUser</code></td><td>Ignored</td></tr>
+    </tbody>
+  </table></div>
+  <p>Per request, applying a plan means one no-arg constructor call and one getter/setter pair per matched property, through cached <code>MethodHandle</code>s. Nested objects are copied by reference (shallow copy); a lookup must treat its DTO as read-only input.</p>
+  <div class="adm note"><span class="ic" aria-hidden="true">i</span><div><div class="t">Note</div><p>The plan is tied to the flow's <code>REQUEST_CLASS</code>. Routing matches the request's exact class name, so the object passed to <code>execute</code> is always of that class. A flow without <code>REQUEST_CLASS</code> cannot be called, so its lookup rows are resolved for class and method only, and its copy plans are built when the request class is set.</p></div></div>
+
+  <h3 id="s4-5"><span class="sn">4.5.</span> Validation errors</h3>
+  <p class="tcap">Table 4.4. What the registry checks</p>
+  <div class="tbl small"><table>
+    <thead><tr><th>Problem</th><th>Example message</th><th>Admin API</th><th>Startup</th></tr></thead>
+    <tbody>
+      <tr><td>Class not found</td><td><code>Lookup 5: class com.leads…AccountLookupSrvice not found</code></td><td>400</td><td>Fail</td></tr>
+      <tr><td>Same method registered twice in the flow</td><td><code>UserLookupService.user(GetUser) is already lookup 2 of TRANSFER_TRANSACTION</code></td><td>400</td><td>Fail</td></tr>
+      <tr><td>Row mixes the two kinds</td><td><code>A row sets either SERVICE_CLASS, METHOD_NAME and PARAM_DTO, or PROVIDED_TYPE</code></td><td>400 (and the check constraint)</td><td>Fail</td></tr>
+      <tr><td><code>PROVIDED_TYPE</code> class not found</td><td><code>Lookup 11: class com.leads.transfer.pricing.FxQuote not found</code></td><td>400</td><td>Fail</td></tr>
+      <tr><td>No matching method</td><td><code>AccountLookupService has no public method sourceAcount(GetSourceAccount)</code></td><td>400</td><td>Fail</td></tr>
+      <tr><td>Method returns <code>void</code> or <code>Optional</code></td><td><code>…closeAccount returns void; a lookup must return its data</code></td><td>400</td><td>Fail</td></tr>
+      <tr><td>No single bean of the service class</td><td><code>No unique Spring bean of type AccountLookupService (found 0)</code></td><td>400</td><td>Fail</td></tr>
+      <tr><td>DTO has no public no-arg constructor</td><td><code>GetUser needs a public no-arg constructor</code></td><td>400</td><td>Fail</td></tr>
+      <tr><td>Property type mismatch</td><td><code>userId: TransactionRequest String vs GetUser Long</code></td><td>400</td><td>Fail</td></tr>
+      <tr><td><code>TARGET_NAME</code> not an identifier</td><td><code>TARGET_NAME "user-profile" is not a Java identifier</code></td><td>400</td><td>Fail</td></tr>
+      <tr><td><code>TARGET_NAME</code> already used in the flow</td><td><code>TARGET_NAME "sourceAccount" already used by lookup 5 in TRANSFER_TRANSACTION</code></td><td>400</td><td>Fail (the unique key also rejects it)</td></tr>
+      <tr><td>DTO property not in the request</td><td><code>GetCustomer.customerId has no source in LoanRequest; it stays null</code></td><td>200 + warning</td><td>WARN log</td></tr>
+    </tbody>
+  </table></div>
+  <div class="adm imp"><span class="ic" aria-hidden="true">!</span><div><div class="t">Important</div><p>Failing startup on a bad row is deliberate <span class="dec dec-prop">Proposed</span>. A service that starts without one of its lookups would evaluate rules on missing data and silently stop blocking. 3.0.2 already fails startup when an active rule does not compile; this is the same principle.</p></div></div>
+</section>
+
+<!-- ============ 5 EXECUTION ============ -->
+<section id="exec">
+  <h2><span class="chap">Chapter 5.</span> Request execution</h2>
+  <p class="intro">At request time the library does no database work of its own. It reads three in-memory structures (routing, registry, required roots), runs the service's lookup methods in parallel and fires the rules.</p>
+
+  <h3 id="s5-1"><span class="sn">5.1.</span> The sequence</h3>
+  <div class="flow f4" role="list">
+    <div class="st mem" role="listitem"><div class="n">01</div><div class="h">Route</div><div class="d">Class name → flow id; flow id → active groups.</div></div>
+    <div class="st mem" role="listitem"><div class="n">02</div><div class="h">Plan</div><div class="d">Flow's lookup entries whose root an active rule reads.</div></div>
+    <div class="st mem" role="listitem"><div class="n">03</div><div class="h">Copy</div><div class="d">One DTO per planned lookup, filled from the request.</div></div>
+    <div class="st db" role="listitem"><div class="n">04</div><div class="h">Invoke</div><div class="d">All planned methods at once, one virtual thread each.</div></div>
+    <div class="st mem" role="listitem"><div class="n">05</div><div class="h">Wait</div><div class="d">Until all succeed, or the first one fails.</div></div>
+    <div class="st mem" role="listitem"><div class="n">06</div><div class="h">Map</div><div class="d"><code>root → result</code> for every planned lookup.</div></div>
+    <div class="st mem" role="listitem"><div class="n">07</div><div class="h">Fire</div><div class="d">New session, <code>result</code> global, insert map, focus groups.</div></div>
+    <div class="st mem" role="listitem"><div class="n">08</div><div class="h">Return</div><div class="d">The <code>RuleResult</code>.</div></div>
+  </div>
+  <div class="legend"><span class="lm">In memory</span><span class="ld">Service lookup methods (may hit the database or other services)</span></div>
+<div class="code tall"><div class="code-head"><span class="lang">java</span><span class="file">RuleExecutionService.execute (4.0.0, outline)</span><button class="copy" type="button">Copy</button></div><pre><span class="k">public</span> RuleResult execute(Object request) {
+    <span class="k">return</span> execute(request, Map.of());
+}
+
+<span class="k">public</span> RuleResult execute(Object request, Map&lt;String, ?&gt; provided) {
+    Objects.requireNonNull(request, <span class="s">"request"</span>);
+    Objects.requireNonNull(provided, <span class="s">"provided"</span>);
+
+    <span class="c">// 01 route - unchanged resolver, throws FlowNotConfiguredException for an unknown class</span>
+    Long flowId = flowResolver.flowFor(request.getClass().getName());
+    List&lt;String&gt; groups = flowResolver.groupsFor(flowId);
+
+    RuleResult result = <span class="k">new</span> RuleResult();
+    <span class="k">if</span> (groups.isEmpty()) {
+        <span class="k">return</span> result;             <span class="c">// inactive flow: no lookups, no rules, request passes</span>
+    }
+
+    <span class="c">// check provided keys and types against the flow's provided rows (5.6)</span>
+    providedValidator.check(flowId, provided);
+
+    <span class="c">// 02 plan - lookup entries of the flow whose root the active rules read (never provided rows)</span>
+    List&lt;LookupEntry&gt; plan = lookupPlanner.planFor(flowId);
+
+    <span class="c">// 03-06 copy, invoke in parallel, wait (fail-fast), build the map; provided values go in as they are</span>
+    Map&lt;String, Object&gt; context = contextBuilder.build(request, plan, provided);
+
+    <span class="c">// 07 fire - as in 3.0.2, but the inserted fact is the map</span>
+    KieSession session = ruleBaseProvider.getContainer().newKieSession();
+    <span class="k">try</span> {
+        setResultGlobal(session, result);
+        session.insert(context);
+        <span class="k">for</span> (<span class="k">int</span> i = groups.size() - 1; i &gt;= 0; i--) {
+            session.getAgenda().getAgendaGroup(groups.get(i)).setFocus();
+        }
+        session.fireAllRules();
+    } <span class="k">finally</span> {
+        session.dispose();
+    }
+    <span class="k">return</span> result;                  <span class="c">// 08</span>
+}</pre></div>
+
+  <h3 id="s5-2"><span class="sn">5.2.</span> Choosing which lookups run</h3>
+  <p>The required-data analysis from 3.0.1 stays, but becomes internal. For each flow, <code>RequiredDataResolver</code> collects the roots read by the active builder rules of the flow's active groups (both <code>field</code> and <code>valueField</code> of every leaf). The planner keeps the registry entries whose root is in that set.</p>
+  <p class="tcap">Table 5.1. Plan for the transfer flow with rules 10 and 11 active</p>
+  <div class="tbl small"><table>
+    <thead><tr><th>Row</th><th>Root</th><th>Read by</th><th>Runs</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><code>transaction</code></td><td>Rule 10 (<code>transaction.currency</code>, <code>transaction.amount</code>)</td><td class="yes">Yes</td></tr>
+      <tr><td>2</td><td><code>user</code></td><td>—</td><td class="no">Skipped</td></tr>
+      <tr><td>3</td><td><code>userLimit</code></td><td>Rule 10 (<code>valueField userLimit.limit</code>)</td><td class="yes">Yes</td></tr>
+      <tr><td>4</td><td><code>product</code></td><td>Rule 10 (<code>product.drRes</code>)</td><td class="yes">Yes</td></tr>
+      <tr><td>5</td><td><code>sourceAccount</code></td><td>—</td><td class="no">Skipped</td></tr>
+      <tr><td>6</td><td><code>destinationAccount</code></td><td>Rule 11 (<code>destinationAccount.status</code>)</td><td class="yes">Yes</td></tr>
+      <tr><td>7</td><td><code>userKyc</code></td><td>—</td><td class="no">Skipped</td></tr>
+      <tr><td>11</td><td><code>fxQuote</code></td><td>Provided row</td><td>Never looked up; comes from the caller (5.6)</td></tr>
+    </tbody>
+  </table></div>
+  <p>Switch rule 11 off and row 6 is skipped from the next reload on. Switch on a new rule on <code>user.kycVerified</code> and row 2 runs again. When the analysis cannot be completed for a flow (for example an unreadable <code>SOURCE_JSON</code>), the plan is every row of the flow: over-fetching is safe, under-fetching is not.</p>
+  <p>The developer-facing <code>requiredData()</code> and <code>RequiredData.needs()</code> are removed <span class="dec dec-ok">Decided</span>. A single property can switch skipping off for diagnosis <span class="dec dec-prop">Proposed</span>:</p>
+<div class="code"><div class="code-head"><span class="lang">yaml</span><span class="file">application.yml</span><button class="copy" type="button">Copy</button></div><pre>rule-engine:
+  lookups:
+    skip-unused: true    <span class="c"># false = every lookup row of the flow runs on every request</span></pre></div>
+
+  <h3 id="s5-3"><span class="sn">5.3.</span> Parallel execution</h3>
+  <p>The library owns the executor: one bean, <code>ruleEngineLookupExecutor</code>, created with <code>Executors.newVirtualThreadPerTaskExecutor()</code> and shut down with the context. Each planned lookup becomes one task:</p>
+<div class="code"><div class="code-head"><span class="lang">java</span><span class="file">ContextBuilder, one task</span><button class="copy" type="button">Copy</button></div><pre><span class="c">// e.g. a new GetUserLimit with userId and transactionMode copied from the request</span>
+Object dto   = entry.copyPlan().apply(request);
+<span class="c">// invoked through the Spring proxy, so @Transactional applies</span>
+Object value = entry.method().invoke(entry.bean().get(), dto);
+<span class="k">return</span> Map.entry(entry.root(), value);</pre></div>
+  <p>Each task runs on its own virtual thread, so a <code>@Transactional(readOnly = true)</code> lookup gets its own transaction and its own <code>EntityManager</code>, exactly as the hand-written parallel code did in 3.0.2. The request waits for the slowest lookup, not for the sum.</p>
+  <div class="gantt" aria-label="Timing example">
+    <div class="ttl">Example: transfer request, plan from Table 5.1 (scale 0–130 ms)</div>
+    <div class="row"><span class="lbl">transaction</span><span class="track"><span class="barx" style="left:0;width:1%"></span></span><span class="ms">1 ms</span></div>
+    <div class="row"><span class="lbl">user (skipped)</span><span class="track"><span class="barx skip" style="left:0;width:100%"></span></span><span class="ms">—</span></div>
+    <div class="row"><span class="lbl">userLimit</span><span class="track"><span class="barx" style="left:0;width:30.8%"></span></span><span class="ms">40 ms</span></div>
+    <div class="row"><span class="lbl">product (2 queries)</span><span class="track"><span class="barx" style="left:0;width:46.2%"></span></span><span class="ms">60 ms</span></div>
+    <div class="row"><span class="lbl">sourceAccount (skipped)</span><span class="track"><span class="barx skip" style="left:0;width:100%"></span></span><span class="ms">—</span></div>
+    <div class="row"><span class="lbl">destinationAccount</span><span class="track"><span class="barx" style="left:0;width:19.2%"></span></span><span class="ms">25 ms</span></div>
+    <div class="row"><span class="lbl">userKyc (skipped)</span><span class="track"><span class="barx skip" style="left:0;width:100%"></span></span><span class="ms">—</span></div>
+    <div class="sum">Parallel: about <strong>60 ms</strong> (the slowest lookup). Sequential would be 1 + 40 + 60 + 25 = <strong>126 ms</strong>. Running all seven rows without skipping would add three more queries per request for data no active rule reads.</div>
+  </div>
+  <div class="adm imp"><span class="ic" aria-hidden="true">!</span><div><div class="t">Important</div><p>Thread-bound state does not follow a task onto a virtual thread: the Spring <code>SecurityContext</code>, the SLF4J <code>MDC</code> and <code>RequestContextHolder</code>. A lookup that calls another service with the caller's token (Feign) would lose it. The task wrapper must capture these on the caller thread and restore them in the task <span class="dec dec-prop">Proposed</span>.</p></div></div>
+  <p>A plan with zero entries (a flow whose active rules read nothing) skips the executor entirely and fires the rules on an empty map.</p>
+
+  <h3 id="s5-4"><span class="sn">5.4.</span> When a lookup fails</h3>
+  <p>If any lookup throws, <code>execute</code> throws immediately and no rule runs <span class="dec dec-ok">Decided</span>.</p>
+  <ol class="steps">
+    <li><p><strong>Fail fast.</strong> The builder does not wait for the remaining lookups. It completes on the first failure; the other tasks are cancelled best effort (their results are ignored; a JDBC call already running finishes on its own virtual thread).</p></li>
+    <li><p><strong>Unwrap.</strong> <code>CompletionException</code>, <code>ExecutionException</code> and the reflective <code>InvocationTargetException</code> are removed, so the caller sees the exception the lookup method threw.</p></li>
+    <li><p><strong>Rethrow.</strong> A <code>RuntimeException</code> is rethrown unchanged, so a <code>ResponseStatusException(422)</code> from a lookup still becomes HTTP 422 in the service. A checked exception is wrapped in <code>LookupFailedException</code> carrying the flow code and root.</p></li>
+  </ol>
+  <p class="tcap">Table 5.2. Outcomes</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Lookup behaviour</th><th>Map</th><th>Rules</th><th>Caller sees</th></tr></thead>
+    <tbody>
+      <tr><td>Returns a value</td><td><code>root → value</code></td><td>Run</td><td><code>RuleResult</code></td></tr>
+      <tr><td>Returns <code>null</code></td><td><code>root → null</code></td><td>Run; conditions on that root are false (6.2)</td><td><code>RuleResult</code></td></tr>
+      <tr><td>Throws <code>ResponseStatusException(422, "No user")</code></td><td>—</td><td>Not run</td><td>The same <code>ResponseStatusException</code></td></tr>
+      <tr><td>Throws a checked <code>IOException</code></td><td>—</td><td>Not run</td><td><code>LookupFailedException</code> (cause: the <code>IOException</code>)</td></tr>
+      <tr><td>Hangs</td><td>—</td><td>—</td><td>The request waits; there is no timeout in 4.0.0 <span class="dec dec-def">Deferred</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>A <code>null</code> result is not a failure <span class="dec dec-ok">Decided</span>. A lookup that considers missing data an error throws, as the POC lookups do today.</p>
+
+  <h3 id="s5-5"><span class="sn">5.5.</span> Building the map and firing rules</h3>
+  <p>The context is a new <code>HashMap&lt;String,Object&gt;</code> per request (it allows <code>null</code> values). It holds one entry per planned lookup; skipped roots are absent. For the plan in Table 5.1:</p>
+<div class="code"><div class="code-head"><span class="lang">text</span><span class="file">context map for one transfer request</span><button class="copy" type="button">Copy</button></div><pre>{
+  <span class="s">"transaction"</span>        → Transaction{ amount=20000, currency=<span class="s">"BDT"</span>, sourceAccount=<span class="s">"100001"</span>, … },
+  <span class="s">"userLimit"</span>          → UserLimit{ limit=10000 },
+  <span class="s">"product"</span>            → Product{ drRes=1 },
+  <span class="s">"destinationAccount"</span> → Account{ accountNo=<span class="s">"200001"</span>, status=<span class="s">"ACTIVE"</span> }
+}</pre></div>
+  <p>The map is the only fact in the session. Agenda-group focusing, salience and <code>RuleResult</code> semantics (block, allow, last message wins) are unchanged from 3.0.2. With this map, rule 10 matches (BDT, debit-restricted, 20,000 &gt; 10,000) and blocks; rule 11 does not match (destination is <code>ACTIVE</code>).</p>
+
+  <h3 id="s5-6"><span class="sn">5.6.</span> Values the caller provides</h3>
+  <p>Sometimes a service already holds data before it calls the engine: it computed a price, read a session, or loaded an entity for its own work. Looking that data up again would cost a second call for nothing. The second overload takes such values directly <span class="dec dec-ok">Decided</span>:</p>
+<div class="code"><div class="code-head"><span class="lang">java</span><span class="file">TransactionRuleService.java</span><button class="copy" type="button">Copy</button></div><pre><span class="k">public</span> TransactionResponse validate(TransactionRequest request) {
+    FxQuote quote = pricingService.quote(request);        <span class="c">// needed for the transfer itself</span>
+
+    Map&lt;String, Object&gt; provided = <span class="k">new</span> HashMap&lt;&gt;();
+    provided.put(<span class="s">"fxQuote"</span>, quote);                    <span class="c">// key = TARGET_NAME of row 11</span>
+
+    RuleResult result = ruleEngine.execute(request, provided);
+    <span class="k">return new</span> TransactionResponse(result.isValid(), result.isPermissionDenied(), result.getMessage());
+}</pre></div>
+  <p>Each key the caller may pass is declared once as a provided row (3.6, row 11): <code>TARGET_NAME = fxQuote</code>, <code>PROVIDED_TYPE = com.leads.transfer.pricing.FxQuote</code>. The declaration is what lets a builder rule on <code>fxQuote.spread</code> be generated with a typed cast and checked at save, although the value itself exists only at request time.</p>
+  <p class="tcap">Table 5.3. How the library treats the <code>provided</code> map</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Case</th><th>Example</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td>Declared key, right type</td><td><code>"fxQuote" → FxQuote</code></td><td class="yes">Put into the context map as it is</td></tr>
+      <tr><td>Declared key not passed</td><td><code>execute(request)</code> in a flow with row 11</td><td>Key absent; conditions on <code>fxQuote</code> are false, as for a lookup that returned <code>null</code> (6.2) <span class="dec dec-prop">Proposed</span></td></tr>
+      <tr><td>Declared key, <code>null</code> value</td><td><code>"fxQuote" → null</code></td><td>Same as not passed <span class="dec dec-prop">Proposed</span></td></tr>
+      <tr><td>Declared key, wrong type</td><td><code>"fxQuote" → BigDecimal</code></td><td class="no"><code>IllegalArgumentException</code>; rules do not run <span class="dec dec-prop">Proposed</span></td></tr>
+      <tr><td>Key not declared in the flow</td><td><code>"student" → Student</code></td><td class="no"><code>IllegalArgumentException</code> naming the flow's provided keys <span class="dec dec-prop">Proposed</span></td></tr>
+      <tr><td>Key of a lookup row</td><td><code>"user" → User</code></td><td class="no"><code>IllegalArgumentException</code>: the key belongs to a lookup. To pass <code>user</code> yourself, change row 2 into a provided row <span class="dec dec-prop">Proposed</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>Rejecting unknown keys keeps the database the single place that says which roots a flow has: a typo such as <code>"fxQoute"</code> fails on the first call instead of silently leaving the rule without data. Provided values are not copied; the context map holds the caller's object references, and the library treats them as read-only.</p>
+  <div class="adm note"><span class="ic" aria-hidden="true">i</span><div><div class="t">Note</div><p>A key is either looked up or provided, never both: <code>UK_RULE_FLOW_LOOKUP_TARGET</code> allows one row per key and flow. Whether the library calls a method or expects the caller to pass the value is therefore a configuration choice per key, made in the row.</p></div></div>
+</section>
+
+<!-- ============ 6 DRL ============ -->
+<section id="drl">
+  <h2><span class="chap">Chapter 6.</span> DRL generation</h2>
+  <p class="intro">The builder JSON and the catalog stay as they are. Only the generator's output changes: the pattern matches a map, and every root is read through a cast to the lookup's return type.</p>
+
+  <h3 id="s6-1"><span class="sn">6.1.</span> From catalog path to map access</h3>
+  <p><code>RuleDrlGenerator.generate</code> gets one new input: the flow's <code>TARGET_NAME → type</code> map from the registry. For a lookup row the type is the return type of the method the row calls; for a provided row it is <code>PROVIDED_TYPE</code>. For each leaf it splits the catalog <code>drlPath</code> into the root and the rest, and writes:</p>
+  <ul>
+    <li>access: <code>((&lt;returnType FQN&gt;) this["&lt;root&gt;"]).&lt;rest&gt;</code></li>
+    <li>guard: <code>this["&lt;root&gt;"] != null</code></li>
+  </ul>
+  <p class="tcap">Table 6.1. Translation examples (transfer flow)</p>
+  <div class="tbl small"><table>
+    <thead><tr><th>Catalog <code>drlPath</code></th><th>Root</th><th>Generated access</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">transaction.amount</td><td><code>transaction</code></td><td class="wrapcode">((com.leads.transfer.lookup.dto.Transaction) this["transaction"]).amount</td></tr>
+      <tr><td class="mono">userLimit!.limit</td><td><code>userLimit</code></td><td class="wrapcode">((com.leads.transfer.model.UserLimit) this["userLimit"]).limit</td></tr>
+      <tr><td class="mono">destinationAccount!.status</td><td><code>destinationAccount</code></td><td class="wrapcode">((com.leads.transfer.model.Account) this["destinationAccount"]).status</td></tr>
+      <tr><td class="mono">userLimit!.policy!.tier</td><td><code>userLimit</code></td><td class="wrapcode">((com.leads.transfer.model.UserLimit) this["userLimit"]).policy!.tier</td></tr>
+    </tbody>
+  </table></div>
+  <p>The rest of the generator is unchanged: the recursive AND/OR walk, parentheses per group, ENUM/STRING quoting, <code>valueField</code> resolution (the right-hand side gets its own access and guard), the rule name <code>FLOW.GROUP::name</code>, the agenda group, salience and the <code>result.block/allow</code> body. The package becomes a fixed <code>leads.ruleengine.generated</code> <span class="dec dec-prop">Proposed</span>, because fully qualified casts need no imports and there is no fact class to take a package from.</p>
+  <p>A leaf whose root has no lookup row in the flow cannot be generated:</p>
+<div class="code"><div class="code-head"><span class="lang">text</span><span class="file">400 on POST /admin/groups/2/rules</span><button class="copy" type="button">Copy</button></div><pre>Field <span class="s">"customer.creditScore"</span> reads root <span class="s">"customer"</span>, but flow TRANSFER_TRANSACTION has no lookup for it.
+Add a RULE_FLOW_LOOKUP row for this root first.</pre></div>
+  <p>This replaces 3.0.2's silent under-fetch (a rule on a root the service never loaded) with an error at save time.</p>
+
+  <h3 id="s6-2"><span class="sn">6.2.</span> Null guards and the otherwise branch</h3>
+  <p>A leaf is generated as <em>guards AND comparison</em>. For a field-to-field compare both roots are guarded:</p>
+<div class="code"><div class="code-head"><span class="lang">drl</span><span class="file">leaf: transaction.amount &gt; userLimit.limit</span><button class="copy" type="button">Copy</button></div><pre>( this[<span class="s">"transaction"</span>] != <span class="k">null</span> &amp;&amp; this[<span class="s">"userLimit"</span>] != <span class="k">null</span>
+  &amp;&amp; ((…Transaction) this[<span class="s">"transaction"</span>]).amount &gt; ((…UserLimit) this[<span class="s">"userLimit"</span>]).limit )</pre></div>
+  <p>For the <code>otherwise</code> branch the generator applies De Morgan as in 3.0.2: groups flip AND↔OR and comparison operators flip. The guard is <strong>not</strong> negated; it stays in front of the flipped comparison:</p>
+<div class="code"><div class="code-head"><span class="lang">drl</span><span class="file">same leaf in the otherwise rule</span><button class="copy" type="button">Copy</button></div><pre>( this[<span class="s">"transaction"</span>] != <span class="k">null</span> &amp;&amp; this[<span class="s">"userLimit"</span>] != <span class="k">null</span>
+  &amp;&amp; ((…Transaction) this[<span class="s">"transaction"</span>]).amount &lt;= ((…UserLimit) this[<span class="s">"userLimit"</span>]).limit )</pre></div>
+  <p class="tcap">Table 6.2. Effect when <code>userLimit</code> is null</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Branch</th><th>Leaf value</th><th>Rule fires?</th></tr></thead>
+    <tbody>
+      <tr><td>Main (<code>&gt;</code>)</td><td>false (guard)</td><td>No</td></tr>
+      <tr><td>Otherwise (<code>&lt;=</code>)</td><td>false (guard)</td><td>No</td></tr>
+    </tbody>
+  </table></div>
+  <p>Missing data makes a leaf false in both branches. This is exactly the 3.0.2 behaviour, where <code>userLimit!.limit</code> made both the comparison and its negation false. The otherwise rule is therefore the complement of the main rule only when all its data is present; that was already true in 3.0.2 and is kept on purpose.</p>
+
+  <h3 id="s6-3"><span class="sn">6.3.</span> Type checking at save</h3>
+  <p>Because each access is cast to a concrete class, Drools knows the type of every path segment. A misspelt property (<code>limt</code>) should fail compilation in the validate-before-swap step and return 400, as in 3.0.2. This depends on Drools' type inference through a cast inside a <code>Map</code> constraint and must be confirmed (spike S1, Chapter 12).</p>
+  <p>Independently of S1, the generator walks every path on the Java types before emitting DRL <span class="dec dec-prop">Proposed</span>: <code>UserLimit</code> → property <code>limit</code> must have a public getter, and so on for nested segments. This gives a readable message (<code>UserLimit has no property "limt"</code>) instead of a raw Drools compiler error.</p>
+
+  <h3 id="s6-4"><span class="sn">6.4.</span> When DRL is regenerated</h3>
+  <p>A builder rule's <code>DRL_TEXT</code> depends on three inputs: its <code>SOURCE_JSON</code>, the catalog paths and the lookup return types. Return types can change with a redeploy (a developer edits a lookup method), so the library does not trust stored DRL across restarts <span class="dec dec-prop">Proposed</span>:</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Event</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td>Startup</td><td><code>BuilderDrlUpgrader</code> regenerates <strong>every</strong> builder rule in memory from <code>SOURCE_JSON</code> and the registry, and saves only rows whose text changed. This also performs the one-time 3.0.2 → 4.0.0 conversion. A rule that cannot be generated stops startup, with the rule and the missing root in the message.</td></tr>
+      <tr><td>Rule save / update</td><td>Generated from the request, validated with the rest of the active set, saved, rule base reloaded (unchanged flow).</td></tr>
+      <tr><td>Lookup row added</td><td>No regeneration: existing roots and their types are unchanged.</td></tr>
+      <tr><td>Lookup row deleted</td><td>Refused (409) while an active builder rule reads its root (8.1). Otherwise no regeneration.</td></tr>
+      <tr><td><code>POST /admin/flows/reload</code></td><td>Registry rebuilt, then the same regenerate-and-compare as at startup, then the rule base.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="adm warn"><span class="ic" aria-hidden="true">!</span><div><div class="t">Warning</div><p>Hand-written DRL rules are out of scope <span class="dec dec-ok">Decided</span>. An active <code>SOURCE_TYPE = 'DRL'</code> row still compiles if its classes exist, but it matches a context class that is never inserted, so it never fires. Startup logs a WARN naming every such rule.</p></div></div>
+</section>
+
+<!-- ============ 7 CACHE ============ -->
+<section id="cache">
+  <h2><span class="chap">Chapter 7.</span> Caching and reload</h2>
+  <p class="intro">4.0.0 adds one cache, the lookup registry, and keeps the 3.0.2 rule "data first, rules second".</p>
+
+  <h3 id="s7-1"><span class="sn">7.1.</span> What is cached</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Item</th><th>Owner</th><th>Built from</th><th>Database call per request</th></tr></thead>
+    <tbody>
+      <tr><td>Routing (class → flow → groups)</td><td><code>DecisionFlowResolver</code></td><td><code>RULE_FLOW</code>, <code>RULE_GROUP</code></td><td class="no">No</td></tr>
+      <tr class="new"><td>Lookup registry (flow → entries)</td><td><code>LookupRegistry</code></td><td><code>RULE_FLOW_LOOKUP</code> + reflection</td><td class="no">No</td></tr>
+      <tr><td>Required roots per flow</td><td><code>RequiredDataResolver</code></td><td>Active builder rules, catalog, registry roots</td><td class="no">No</td></tr>
+      <tr><td>Compiled rules</td><td><code>RuleBaseProvider</code></td><td>Active <code>RULE_DEFINITION.DRL_TEXT</code></td><td class="no">No</td></tr>
+      <tr><td>Business data</td><td>Service lookup methods</td><td>Service tables / other services</td><td class="yes">Yes, only planned lookups</td></tr>
+    </tbody>
+  </table></div>
+  <p>Every cache is an immutable structure behind a <code>volatile</code> reference, swapped atomically, as in 3.0.2. A request reads each reference once, so it never sees half of a reload.</p>
+
+  <h3 id="s7-2"><span class="sn">7.2.</span> Reload order and triggers</h3>
+  <p>Order within any reload: <strong>registry → required roots → routing → rules</strong>. A new lookup is callable before a rule that needs it can fire.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Change</th><th>Registry</th><th>Required roots</th><th>Routing</th><th>Rules</th></tr></thead>
+    <tbody>
+      <tr class="new"><td>Lookup row added / deleted</td><td>Rebuilt</td><td>Recomputed</td><td>—</td><td>—</td></tr>
+      <tr><td>Rule create, update, delete, on/off</td><td>—</td><td>Recomputed</td><td>—</td><td>Recompiled</td></tr>
+      <tr><td>Group or flow add, delete, reorder, on/off</td><td>—</td><td>Recomputed</td><td>Rebuilt</td><td>Recompiled when rules were removed</td></tr>
+      <tr><td>Catalog field add / delete</td><td>—</td><td>Recomputed</td><td>—</td><td>—</td></tr>
+      <tr><td>Approval set approved (rule or group)</td><td>—</td><td>Recomputed</td><td>Rebuilt</td><td>Recompiled (after commit)</td></tr>
+      <tr><td><code>POST /admin/flows/reload</code></td><td>Rebuilt</td><td>Recomputed</td><td>Rebuilt</td><td>Regenerated and recompiled (6.4)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="adm note"><span class="ic" aria-hidden="true">i</span><div><div class="t">Note</div><p>A lookup row inserted with SQL, for example by a seed script on a running system, is picked up by <code>POST /admin/flows/reload</code> or a restart, like catalog rows in 3.0.2.</p></div></div>
+</section>
+
+<!-- ============ 8 API ============ -->
+<section id="api">
+  <h2><span class="chap">Chapter 8.</span> Admin API changes</h2>
+  <p class="intro">Three new endpoints manage lookup rows. They sit under <code>/admin</code>, are switched by <code>rule-engine.admin.enabled</code>, and use the existing scoped exception handler.</p>
+
+  <h3 id="s8-1"><span class="sn">8.1.</span> New lookup endpoints</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Method</th><th>Path</th><th>Purpose</th><th>Responses</th></tr></thead>
+    <tbody>
+      <tr><td><span class="m m-GET">GET</span></td><td><code>/admin/flows/{flowCode}/lookups</code></td><td>The flow's rows, with what each resolved to</td><td>200, 400 unknown flow</td></tr>
+      <tr><td><span class="m m-POST">POST</span></td><td><code>/admin/flows/{flowCode}/lookups</code></td><td>Add a lookup row or a provided row; resolved and validated before it is saved</td><td>200 (may carry warnings), 400 (4.5)</td></tr>
+      <tr><td><span class="m m-DELETE">DELETE</span></td><td><code>/admin/lookups/{id}</code></td><td>Delete a row</td><td>204, 400 unknown id, 409 root in use</td></tr>
+    </tbody>
+  </table></div>
+  <p>There is no update endpoint: changing a row means delete and add <span class="dec dec-prop">Proposed</span>. The row has no other state, and this keeps validation in one place.</p>
+<div class="code"><div class="code-head"><span class="lang">bash</span><span class="file">add the destination-account lookup</span><button class="copy" type="button">Copy</button></div><pre>curl -X POST http://localhost:8080/admin/flows/TRANSFER_TRANSACTION/lookups \
+  -H <span class="s">"Content-Type: application/json"</span> -d <span class="s">'{
+    "serviceClass": "com.leads.transfer.lookup.AccountLookupService",
+    "methodName":   "destinationAccount",
+    "paramDto":     "com.leads.transfer.lookup.dto.GetDestinationAccount",
+    "targetName":   "destinationAccount"
+  }'</span></pre></div>
+<div class="code"><div class="code-head"><span class="lang">json</span><span class="file">200 OK — LookupView</span><button class="copy" type="button">Copy</button></div><pre>{
+  <span class="s">"id"</span>: 6,
+  <span class="s">"flowCode"</span>: <span class="s">"TRANSFER_TRANSACTION"</span>,
+  <span class="s">"kind"</span>: <span class="s">"LOOKUP"</span>,
+  <span class="s">"serviceClass"</span>: <span class="s">"com.leads.transfer.lookup.AccountLookupService"</span>,
+  <span class="s">"methodName"</span>: <span class="s">"destinationAccount"</span>,
+  <span class="s">"paramDto"</span>: <span class="s">"com.leads.transfer.lookup.dto.GetDestinationAccount"</span>,
+  <span class="s">"targetName"</span>: <span class="s">"destinationAccount"</span>,
+  <span class="s">"returnType"</span>: <span class="s">"com.leads.transfer.model.Account"</span>,
+  <span class="s">"copiedProperties"</span>: [<span class="s">"destinationAccount"</span>],
+  <span class="s">"warnings"</span>: []
+}</pre></div>
+<div class="code"><div class="code-head"><span class="lang">bash</span><span class="file">declare a provided value</span><button class="copy" type="button">Copy</button></div><pre>curl -X POST http://localhost:8080/admin/flows/TRANSFER_TRANSACTION/lookups \
+  -H <span class="s">"Content-Type: application/json"</span> -d <span class="s">'{
+    "providedType": "com.leads.transfer.pricing.FxQuote",
+    "targetName":   "fxQuote"
+  }'</span></pre></div>
+<div class="code"><div class="code-head"><span class="lang">json</span><span class="file">409 Conflict — DELETE /admin/lookups/3</span><button class="copy" type="button">Copy</button></div><pre>{
+  <span class="s">"timestamp"</span>: <span class="s">"2026-11-30T10:41:07.512Z"</span>, <span class="s">"status"</span>: 409, <span class="s">"error"</span>: <span class="s">"Conflict"</span>,
+  <span class="s">"message"</span>: <span class="s">"Root \"userLimit\" is read by active rule 10 (Block over-limit debit-restricted BDT transaction). Deactivate or change the rule first."</span>
+}</pre></div>
+  <p>Lookup endpoints are not routed through maker-checker approval <span class="dec dec-prop">Proposed</span>, the same as the field catalog and flows.</p>
+
+  <h3 id="s8-2"><span class="sn">8.2.</span> Changed endpoints</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Endpoint</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /admin/flows</code></td><td><code>factType</code> becomes optional and is ignored.</td></tr>
+      <tr><td><code>DELETE /admin/flows/{flowCode}?force=true</code></td><td>Also deletes the flow's lookup rows (they reference the flow by FK). Without <code>force</code>, lookup rows count as children and give 409.</td></tr>
+      <tr><td><code>POST /admin/groups/{groupId}/rules</code>, <code>PUT /admin/rules/{id}</code></td><td>Same contract. New 400 when a field's root has no lookup row (6.1).</td></tr>
+      <tr><td><code>POST /admin/rules/preview</code></td><td>Uses the flow's registry for casts. A missing root returns <code>valid: false</code> with the 6.1 message.</td></tr>
+      <tr><td><code>GET /admin/flows/{flowCode}/required-data</code></td><td>Kept as a diagnostic. <code>knownRoots</code> are now the flow's lookup roots; a new <code>plan</code> field lists the lookup rows that would run.</td></tr>
+      <tr><td><code>POST /admin/flows/reload</code></td><td>Also rebuilds the registry and regenerates builder DRL (6.4).</td></tr>
+      <tr><td><code>POST /admin/global-context/reload</code></td><td>Unchanged. It has no effect on builder rules, which never read the global context.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============ 9 COMPONENTS ============ -->
+<section id="components">
+  <h2><span class="chap">Chapter 9.</span> Component changes</h2>
+  <p class="intro">Package <code>leads.ruleengine.core</code>. A new sub-package, <code>lookup</code>, holds the registry and the context builder.</p>
+  <div class="tbl small"><table>
+    <thead><tr><th>Class</th><th>Status</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr class="new"><td><code>model.RuleFlowLookup</code>, <code>repository.RuleFlowLookupRepository</code></td><td>New</td><td>Entity and repository for <code>RULE_FLOW_LOOKUP</code>.</td></tr>
+      <tr class="new"><td><code>lookup.LookupRegistry</code></td><td>New</td><td>Resolves rows (4.2–4.4), validates (4.5), holds <code>flowId → List&lt;LookupEntry&gt;</code> and <code>flowId → targetName → returnType</code>.</td></tr>
+      <tr class="new"><td><code>lookup.LookupEntry</code>, <code>lookup.ProvidedEntry</code>, <code>lookup.CopyPlan</code></td><td>New</td><td>Resolved lookup row; resolved provided row (key + type); precomputed request → DTO property copies.</td></tr>
+      <tr class="new"><td><code>lookup.ProvidedValidator</code></td><td>New</td><td>Checks the <code>provided</code> map against the flow's provided rows (Table 5.3).</td></tr>
+      <tr class="new"><td><code>lookup.LookupPlanner</code></td><td>New</td><td>Registry entries ∩ required roots, per flow; honours <code>rule-engine.lookups.skip-unused</code>.</td></tr>
+      <tr class="new"><td><code>lookup.ContextBuilder</code></td><td>New</td><td>Copies DTOs, invokes in parallel on <code>ruleEngineLookupExecutor</code>, fail-fast, unwraps, builds the map. Propagates security context and MDC.</td></tr>
+      <tr class="new"><td><code>lookup.LookupFailedException</code>, <code>exception.LookupInUseException</code></td><td>New</td><td>Wrapped checked lookup failure; 409 on deleting a used root.</td></tr>
+      <tr class="new"><td><code>service.LookupAdminService</code>, <code>controller.LookupAdminController</code>, <code>dto.LookupRequest</code>, <code>dto.LookupView</code></td><td>New</td><td>The 8.1 endpoints.</td></tr>
+      <tr class="chg"><td><code>service.RuleExecutionService</code></td><td>Changed</td><td>Only <code>execute(Object request)</code> and <code>execute(Object request, Map&lt;String,?&gt; provided)</code> (5.1, 5.6). Old overloads, <code>requiredData(Class)</code> and legacy setter mirroring removed.</td></tr>
+      <tr class="chg"><td><code>service.RuleDrlGenerator</code></td><td>Changed</td><td>Map pattern, typed casts, guards, path walk (Chapter 6). New input: <code>root → returnType</code>; <code>factFqn</code> parameter removed.</td></tr>
+      <tr class="chg"><td><code>service.BuilderDrlUpgrader</code></td><td>Changed</td><td>Regenerate every builder rule at startup and on reload; save only changed text; fail on rules that cannot be generated; WARN on active DRL rules.</td></tr>
+      <tr class="chg"><td><code>service.RequiredDataResolver</code>, <code>service.FieldUsageAnalyzer</code></td><td>Changed</td><td>Internal only. Known roots from the registry. DRL hint parsing (<code>// @requires:</code>) removed.</td></tr>
+      <tr class="chg"><td><code>service.RuleAdminService</code></td><td>Changed</td><td>Passes registry types to the generator for save, update and preview.</td></tr>
+      <tr class="chg"><td><code>service.FlowAdminService</code></td><td>Changed</td><td><code>factType</code> optional; force-delete removes lookup rows; reload rebuilds the registry.</td></tr>
+      <tr class="chg"><td><code>model.RuleFlow</code></td><td>Changed</td><td><code>FACT_TYPE</code> nullable.</td></tr>
+      <tr class="chg"><td><code>config.RuleEngineProperties</code>, <code>config.RuleEngineAutoConfiguration</code></td><td>Changed</td><td><code>lookups.skip-unused</code> replaces <code>required-data.*</code>; executor bean <code>ruleEngineLookupExecutor</code>.</td></tr>
+      <tr class="chg"><td><code>exception.RuleEngineAdminExceptionHandler</code></td><td>Changed</td><td>Adds <code>LookupAdminController</code> to its scope; maps <code>LookupInUseException</code> to 409.</td></tr>
+      <tr class="chg"><td><code>db/oracle/schema-oracle.sql</code></td><td>Changed</td><td>New table and sequence; <code>FACT_TYPE</code> nullable (3.7).</td></tr>
+      <tr><td><code>DecisionFlowResolver</code>, <code>RuleBaseProvider</code>, <code>RuleResult</code>, approval package, condition-tree DTOs</td><td>Unchanged</td><td><code>RuleBaseProvider</code> only gains the dependency on the registry for startup order.</td></tr>
+      <tr><td><code>context.GlobalContext</code>, <code>GlobalReferenceLoader</code>, <code>GlobalContextLoader</code></td><td>Unchanged, unused</td><td>Only hand-written DRL read the global context. Kept until DRL support is decided.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============ 10 MIGRATION ============ -->
+<section id="migration">
+  <h2><span class="chap">Chapter 10.</span> Migrating a consumer service</h2>
+  <p class="intro">Every 3.0.x consumer must change, because <code>execute(context, X.class)</code> is removed <span class="dec dec-ok">Decided</span>. POC 1 DRL is the first.</p>
+  <ol class="steps">
+    <li><p><strong>Upgrade</strong> <code>com.leads:rule-engine</code> to <code>4.0.0</code>.</p></li>
+    <li><p><strong>Run the schema migration</strong> from 3.7 (Oracle) or let <code>ddl-auto: update</code> create the table in development.</p></li>
+    <li><p><strong>Give every lookup method a single parameter DTO.</strong> POC methods take strings today, for example <code>userLimit(String userId)</code>; change them to <code>userLimit(GetUserLimit dto)</code>, with DTO property names spelled like the request's.</p></li>
+    <li><p><strong>Add a lookup for the request data,</strong> for example <code>Transaction transaction(Transaction dto)</code>, replacing the old <code>toFact(request)</code>.</p></li>
+    <li><p><strong>Seed the lookup rows</strong> for every flow, before the first 4.0.0 start.</p></li>
+    <li><p><strong>Replace the service code</strong> with <code>ruleEngine.execute(request)</code>. Data the service already holds for its own work is passed with <code>execute(request, provided)</code> and declared as provided rows instead of lookup rows.</p></li>
+    <li><p><strong>Delete</strong> the context classes (<code>RuleContext</code>, <code>ValidationContext</code>, <code>LoanValidationContext</code>, <code>ClosureValidationContext</code>), every <code>buildContext()</code>, every <code>needs()</code> check and the service's own lookup executor.</p></li>
+    <li><p><strong>Start the service.</strong> The log shows the registry per flow and the builder rules regenerated to the map form.</p></li>
+  </ol>
+  <div class="cmp">
+    <div><div class="cap">Before — LoanRuleService (3.0.2)</div>
+<div class="code"><pre><span class="k">public</span> LoanResponse validate(LoanRequest request) {
+    LoanValidationContext ctx = buildContext(request);
+    RuleResult r = ruleEngine.execute(ctx, LoanRequest.<span class="k">class</span>);
+    <span class="k">return new</span> LoanResponse(r.isValid(),
+        r.isPermissionDenied(), r.getMessage());
+}
+<span class="k">private</span> LoanValidationContext buildContext(LoanRequest request) {
+    <span class="k">var</span> customerF = supplyAsync(() -&gt; lookup.customer(request.getUserId()), ex);
+    <span class="k">var</span> userF     = supplyAsync(() -&gt; lookup.user(request.getUserId()), ex);
+    <span class="c">// join, unwrap, new context, 4 setters, toFact(...)</span>
+}</pre></div></div>
+    <div><div class="cap">After — LoanRuleService (4.0.0)</div>
+<div class="code"><pre><span class="k">public</span> LoanResponse validate(LoanRequest request) {
+    RuleResult r = ruleEngine.execute(request);
+    <span class="k">return new</span> LoanResponse(r.isValid(),
+        r.isPermissionDenied(), r.getMessage());
+}
+
+<span class="c">// lookup rows for LOAN_APPLICATION:</span>
+<span class="c">//   LoanLookupService     + Loan        -&gt; loan</span>
+<span class="c">//   UserLookupService     + GetUser     -&gt; user</span>
+<span class="c">//   CustomerLookupService + GetCustomer -&gt; customer</span></pre></div></div>
+  </div>
+  <p>The catalog and the stored builder rules need no manual change: the catalog paths keep their meaning, and the rules are regenerated at startup.</p>
+</section>
+
+<!-- ============ 11 LIMITS ============ -->
+<section id="limits">
+  <h2><span class="chap">Chapter 11.</span> Limitations and deferred items</h2>
+  <p class="intro">Each item below was consciously left out of 4.0.0. The design leaves room for each without breaking changes.</p>
+  <div class="tbl small"><table>
+    <thead><tr><th>Item</th><th>Effect in 4.0.0</th><th>Likely direction</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Method whitelist</strong> <span class="dec dec-def">Deferred</span></td><td>Any public method matching a row can be invoked with request data. A wrong or malicious row can call a method that writes data (3.6 warning).</td><td>An annotation such as <code>@RuleLookup</code> on allowed methods; the registry rejects rows whose method lacks it.</td></tr>
+      <tr><td><strong>Lookup dependencies</strong> <span class="dec dec-def">Deferred</span></td><td>Every lookup takes input only from the request. A dependent step (account → product) is chained inside one method.</td><td>A nullable <code>LEVEL</code> column; level <em>n</em> runs after level <em>n−1</em> and can copy from earlier results.</td></tr>
+      <tr><td><strong>Timeout</strong> <span class="dec dec-def">Deferred</span></td><td>A hanging lookup blocks the request.</td><td><code>rule-engine.lookups.timeout</code>, global then per row.</td></tr>
+      <tr><td><strong>Hand-written DRL and the global context</strong> <span class="dec dec-def">Deferred</span></td><td>Not supported; active DRL rules never fire (WARN at startup).</td><td>DRL rules written against the map, with a documented access convention.</td></tr>
+      <tr><td><strong>Name-only property copy</strong></td><td>No renaming (<code>userId</code> → <code>customerId</code>) and no type conversion.</td><td>Optional per-row mapping overrides.</td></tr>
+      <tr><td><strong><code>FACT_TYPE</code> column</strong></td><td>Nullable and ignored.</td><td>Dropped in a later release.</td></tr>
+      <tr><td><strong>Collections</strong></td><td>A lookup may return a list, but the builder compares single values, so builder rules cannot use it.</td><td>New condition node types (<code>EXISTS</code>, <code>COUNT</code>).</td></tr>
+      <tr><td><strong>Rule Builder UIs</strong></td><td>No lookup screens in Sentinel or the React UI. Catalog fields whose root has no lookup are still offered and fail on save. Sentinel still targets one rule-engine service.</td><td>A lookups panel per flow; mark catalog fields without a lookup; per-service target selection in Sentinel.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============ 12 VERIFY ============ -->
+<section id="verify">
+  <h2><span class="chap">Chapter 12.</span> Verify before implementation</h2>
+  <p class="intro">These assumptions carry the design. Prove each with a small spike before building the rest.</p>
+  <div class="tbl small"><table>
+    <thead><tr><th>Spike</th><th>Question</th><th>Pass when</th></tr></thead>
+    <tbody>
+      <tr><td><strong>S1</strong> Map pattern</td><td>Does Drools 10.2 (mvel) compile <code>java.util.Map( ((T) this["k"]).p &gt; 1 )</code>, match a <code>HashMap</code> fact, and reject a misspelt <code>p</code> at compile time?</td><td>Match works; misspelt property fails <code>KieBuilder</code> with an ERROR message. If not, the reflective path walk (6.3) becomes the only check.</td></tr>
+      <tr><td><strong>S2</strong> Guards</td><td>Do the null guards keep 3.0.2 semantics for main and otherwise branches?</td><td>A truth table over present/absent roots for a nested tree (as in the RuleDrlGenerator handover guide) shows 0 mismatches.</td></tr>
+      <tr><td><strong>S3</strong> Proxy invocation</td><td>Is <code>@Transactional(readOnly = true)</code> active when the method is invoked reflectively on a CGLIB proxy and on a JDK proxy, from a virtual thread?</td><td><code>TransactionSynchronizationManager.isActualTransactionActive()</code> is true inside the lookup in both cases.</td></tr>
+      <tr><td><strong>S4</strong> Thread context</td><td>Do <code>SecurityContext</code> and <code>MDC</code> reach the lookup thread?</td><td>A lookup sees the caller's authentication and trace id.</td></tr>
+      <tr><td><strong>S5</strong> Overhead</td><td>What does the library add per request, excluding the lookups themselves?</td><td>Copy plans + map + session under 1 ms for six lookups (MethodHandles, no per-request reflection lookups).</td></tr>
+      <tr><td><strong>S6</strong> Startup order</td><td>Does resolving the registry before the rule base, with lazy bean instances, avoid init-order cycles in a real service?</td><td>POC 1 DRL starts with the registry, regenerated rules and approval enabled.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============ A DECISIONS ============ -->
+<section id="decisions">
+  <h2><span class="chap">Appendix A.</span> Decision log</h2>
+  <p class="intro">Decisions from the design review of 30 November 2026, then the open proposals in this document.</p>
+  <div class="tbl small"><table>
+    <thead><tr><th>#</th><th>Decision</th><th>Status</th><th>Section</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Entry point is <code>execute(request)</code>, or <code>execute(request, provided)</code>; the request object's class selects the flow.</td><td><span class="dec dec-ok">Decided</span></td><td>5.1</td></tr>
+      <tr><td>2</td><td>Lookup rows in a child table of <code>RULE_FLOW</code>: service class + method name + parameter DTO identify the method (one service may have several methods taking the same DTO).</td><td><span class="dec dec-ok">Decided</span></td><td>3.6, 4.2</td></tr>
+      <tr><td>3</td><td>Parameter DTOs are filled from the request by matching property names.</td><td><span class="dec dec-ok">Decided</span></td><td>4.4</td></tr>
+      <tr><td>4</td><td>All planned lookups of a flow run in parallel.</td><td><span class="dec dec-ok">Decided</span></td><td>5.3</td></tr>
+      <tr><td>5</td><td>The context is a library-built map, not a developer class; DRL reads it through typed casts.</td><td><span class="dec dec-ok">Decided</span></td><td>5.5, 6.1</td></tr>
+      <tr><td>6</td><td><code>TARGET_NAME</code> is mandatory and is the map key; the return type is never used for naming. Unique per flow.</td><td><span class="dec dec-ok">Decided</span></td><td>4.3</td></tr>
+      <tr><td>7</td><td>Request data reaches rules only through an ordinary lookup method; the raw request is not put in the map.</td><td><span class="dec dec-ok">Decided</span></td><td>2.2</td></tr>
+      <tr><td>8</td><td>Every lookup takes input only from the request; dependencies are chained inside a method.</td><td><span class="dec dec-ok">Decided</span></td><td>11</td></tr>
+      <tr><td>9</td><td>Method whitelist postponed; read-only lookups are assumed.</td><td><span class="dec dec-def">Deferred</span></td><td>3.6, 11</td></tr>
+      <tr><td>10</td><td>Lookup rows come from the service's seed script; an admin API is also provided.</td><td><span class="dec dec-ok">Decided</span></td><td>3.7, 8.1</td></tr>
+      <tr><td>11</td><td>Hand-written DRL rules are out of scope.</td><td><span class="dec dec-ok">Decided</span></td><td>6.4</td></tr>
+      <tr><td>12</td><td>No backward compatibility: old <code>execute</code> overloads and <code>requiredData()</code> removed; major version 4.0.0.</td><td><span class="dec dec-ok">Decided</span></td><td>9, 10</td></tr>
+      <tr><td>13</td><td>Any lookup failure fails the request immediately; <code>null</code> is not a failure; no timeout.</td><td><span class="dec dec-ok">Decided</span></td><td>5.4</td></tr>
+      <tr><td>14</td><td>Provided values: the caller may pass a <code>Map&lt;String,Object&gt;</code> of objects it already holds. Each key is declared once as a provided row (<code>TARGET_NAME</code> + <code>PROVIDED_TYPE</code>, no method) so builder rules on it get a typed cast and a save-time check. Provided values are never looked up.</td><td><span class="dec dec-ok">Decided</span></td><td>3.6, 5.6</td></tr>
+      <tr><td>P1</td><td><code>FACT_TYPE</code> nullable and ignored, dropped later.</td><td><span class="dec dec-prop">Proposed</span></td><td>3.2</td></tr>
+      <tr><td>P2</td><td>Lookup changes not gated by approval.</td><td><span class="dec dec-prop">Proposed</span></td><td>3.6, 8.1</td></tr>
+      <tr><td>P3</td><td>Invalid lookup row fails startup; reload keeps the old registry.</td><td><span class="dec dec-prop">Proposed</span></td><td>4.1, 4.5</td></tr>
+      <tr><td>P4</td><td>Lazy bean instances in the registry.</td><td><span class="dec dec-prop">Proposed</span></td><td>4.1</td></tr>
+      <tr><td>P5</td><td><code>Optional</code> return types rejected.</td><td><span class="dec dec-prop">Proposed</span></td><td>4.3</td></tr>
+      <tr><td>P6</td><td>Property <code>rule-engine.lookups.skip-unused</code> (default true) replaces <code>required-data.*</code>.</td><td><span class="dec dec-prop">Proposed</span></td><td>5.2</td></tr>
+      <tr><td>P7</td><td>Security context and MDC propagated to lookup threads.</td><td><span class="dec dec-prop">Proposed</span></td><td>5.3</td></tr>
+      <tr><td>P8</td><td>Fixed DRL package <code>leads.ruleengine.generated</code>; reflective path walk before generation.</td><td><span class="dec dec-prop">Proposed</span></td><td>6.1, 6.3</td></tr>
+      <tr><td>P9</td><td>Regenerate every builder rule at startup and on reload; save only changed text.</td><td><span class="dec dec-prop">Proposed</span></td><td>6.4</td></tr>
+      <tr><td>P10</td><td>No update endpoint for lookup rows; delete is refused while an active rule reads the root.</td><td><span class="dec dec-prop">Proposed</span></td><td>8.1</td></tr>
+      <tr><td>P11</td><td><code>provided</code> map rules: undeclared key, lookup key or wrong type → <code>IllegalArgumentException</code>; missing or <code>null</code> → absent.</td><td><span class="dec dec-prop">Proposed</span></td><td>5.6</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============ B GLOSSARY ============ -->
+<section id="glossary">
+  <h2><span class="chap">Appendix B.</span> Glossary</h2>
+  <dl class="kv">
+    <dt>Context map</dt><dd>The per-request <code>Map&lt;String,Object&gt;</code> from root to lookup result. The only fact in the rule session.</dd>
+    <dt>Copy plan</dt><dd>The precomputed list of request getter → DTO setter pairs for one lookup row.</dd>
+    <dt>Fail fast</dt><dd>Completing the context build on the first failed lookup without waiting for the others.</dd>
+    <dt>Guard</dt><dd>The <code>this["root"] != null</code> check the generator puts in front of every access to a root.</dd>
+    <dt>Lookup method</dt><dd>A public method on a Spring bean in the service, with one parameter DTO, that returns one piece of data.</dd>
+    <dt>Lookup registry</dt><dd>The resolved, in-memory form of all lookup rows.</dd>
+    <dt>Lookup row</dt><dd>A row of <code>RULE_FLOW_LOOKUP</code> that names a method: flow, service class, method name, parameter DTO, target name.</dd>
+    <dt>Provided row</dt><dd>A row of <code>RULE_FLOW_LOOKUP</code> with no method: flow, <code>PROVIDED_TYPE</code>, target name. Declares a value the caller passes in <code>execute(request, provided)</code>.</dd>
+    <dt>Plan</dt><dd>The lookup entries of a flow that run for a request: those whose root an active rule reads.</dd>
+    <dt>Root</dt><dd>The map key of a lookup result (its <code>TARGET_NAME</code>) and the first segment of a catalog <code>drlPath</code>.</dd>
+    <dt>Target name</dt><dd>The mandatory <code>TARGET_NAME</code> of a lookup row: the map key its result is stored under, and the root rule paths use.</dd>
+  </dl>
+</section>
+
+<section id="legal">
+  <h2><span class="chap">Legal notice.</span></h2>
+  <div class="legal">
+    <p>Copyright © 2026 Leads Corporation Limited. All rights reserved.</p>
+    <p>This document and the Rule Engine Library it describes are proprietary to Leads Corporation Limited and are intended for internal use and for authorized client projects. Do not distribute outside these purposes without written permission.</p>
+    <p>Developed by K M Farhat Snigdah.</p>
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer class="foot"><div class="wrap foot-in gutter">
+  <span>© 2026 Leads Corporation Limited · Developed by K M Farhat Snigdah</span>
+  <span>Rule Engine Library 4.0.0 · Dynamic Context Building — Library Design</span>
+</div></footer>
+
+<script>
+(function(){
+  // ---- copy buttons
+  function copyText(btn, text, sel){
+    var orig = btn.dataset.label || (btn.dataset.label = btn.textContent);
+    var reset = function(){ setTimeout(function(){ btn.textContent = orig; }, 1400); };
+    var done = function(){ btn.textContent = 'Copied'; reset(); };
+    var fb = function(){ if (sel){ var r=document.createRange(); r.selectNodeContents(sel); var s=window.getSelection(); s.removeAllRanges(); s.addRange(r); } btn.textContent='Selected'; reset(); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fb); else fb(); } catch(e){ fb(); }
+  }
+  document.querySelectorAll('.copy').forEach(function(btn){
+    btn.addEventListener('click', function(){ var pre = btn.closest('.code').querySelector('pre'); copyText(btn, pre.innerText, pre); });
+  });
+
+  // ---- at-a-glance tabs
+  var qtabs = [].slice.call(document.querySelectorAll('.qs-tab'));
+  function qsel(t){ qtabs.forEach(function(x){ var on=x===t; x.classList.toggle('on',on); x.setAttribute('aria-selected',on?'true':'false'); document.getElementById(x.getAttribute('aria-controls')).hidden=!on; }); }
+  qtabs.forEach(function(t,i){
+    t.addEventListener('click', function(){ qsel(t); });
+    t.addEventListener('keydown', function(e){ if (e.key==='ArrowRight'||e.key==='ArrowLeft'){ var n=qtabs[(i+(e.key==='ArrowRight'?1:qtabs.length-1))%qtabs.length]; qsel(n); n.focus(); } });
+  });
+
+  // ---- collapsible table of contents
+  var rail = document.querySelector('.rail');
+  var chaps = [].slice.call(rail.querySelectorAll('li.chap'));
+  function setOpen(li, open){ li.classList.toggle('open', open); li.querySelector('.tg').setAttribute('aria-expanded', open?'true':'false'); }
+  chaps.forEach(function(li){ li.querySelector('.tg').addEventListener('click', function(){ li.dataset.manual='1'; setOpen(li, !li.classList.contains('open')); }); });
+  var ex = document.getElementById('toc-exp'), co = document.getElementById('toc-col');
+  if (ex) ex.addEventListener('click', function(){ chaps.forEach(function(li){ li.dataset.manual='1'; setOpen(li,true); }); });
+  if (co) co.addEventListener('click', function(){ chaps.forEach(function(li){ li.dataset.manual='1'; setOpen(li,false); }); });
+  var current = null;
+  function openFor(a){
+    var li = a.closest('li[data-sec]');
+    if (!li || li === current) return;
+    if (current && current.classList.contains('chap') && !current.dataset.manual) setOpen(current, false);
+    current = li;
+    if (li.classList.contains('chap')) { delete li.dataset.manual; setOpen(li, true); }
+  }
+
+  // ---- scroll spy
+  var links = [].slice.call(rail.querySelectorAll('a[href^="#"]')), byId = {};
+  links.forEach(function(a){ byId[a.getAttribute('href').slice(1)] = a; });
+  function mark(id){ var a=byId[id]; if(!a) return; links.forEach(function(x){ x.classList.remove('on'); }); a.classList.add('on'); openFor(a); }
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting) mark(e.target.id); }); }, { rootMargin: '-15% 0px -70% 0px' });
+    document.querySelectorAll('main > section[id], main h3[id]').forEach(function(s){ io.observe(s); });
+  }
+
+  // ---- mobile: table of contents starts closed and closes after a click
+  var toc = document.getElementById('toc');
+  var mq = window.matchMedia('(max-width: 980px)');
+  function sync(){ if (mq.matches) toc.removeAttribute('open'); else toc.setAttribute('open',''); }
+  sync(); if (mq.addEventListener) mq.addEventListener('change', sync);
+  links.forEach(function(a){ a.addEventListener('click', function(){ if (mq.matches) toc.removeAttribute('open'); }); });
+})();
+
+</script>
+</body>
+</html>

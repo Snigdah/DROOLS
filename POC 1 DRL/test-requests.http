@@ -1,131 +1,208 @@
-### Rule-engine POC - 3 flows (transfer, loan, account-closure)
-### Rules + routing are seeded by db/data.sql. No /admin uploads needed.
-### Base: http://localhost:8080
+### Rule-engine POC (rule-engine 4.2.0) - 3 flows, every context built by the library
+### Data: db/sentinel-oracle/ scripts (Oracle) or seed.ps1 (API). Base: http://localhost:8080
+### The same scenarios run in one go, with PASS/FAIL:  powershell -ExecutionPolicy Bypass -File .\seed.ps1 -TestOnly
 
-################## TRANSFER  (POST /api/transactions/validate) ##################
+################## TRANSFER  (TransactionRuleService -> execute(request)) ##################
 
-### T3 over limit on debit-restricted BDT -> blocked (TRANSFER)
+### T1 blocked user -> BLOCKED  Blocked: user is blocked
+### userBlock lookup (null for everyone else)
 POST http://localhost:8080/api/transactions/validate
 Content-Type: application/json
 
-{ "userId": "USER-001", "transactionMode": "ONLINE", "debitCredit": "D",
-  "sourceAccount": "100001", "currency": "BDT", "amount": 15000 }
+{"userId":"USER-002","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"200001","currency":"BDT","amount":100}
 
-### T4 within limit -> valid
+### T2 KYC not verified -> BLOCKED  Blocked: KYC not verified
+### user lookup, shared field
 POST http://localhost:8080/api/transactions/validate
 Content-Type: application/json
 
-{ "userId": "USER-001", "transactionMode": "ONLINE", "debitCredit": "D",
-  "sourceAccount": "100001", "currency": "BDT", "amount": 5000 }
+{"userId":"USER-003","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"200001","currency":"BDT","amount":100}
 
-### T5 not debit-restricted -> valid
+### T3 over limit, debit-restricted -> BLOCKED  Blocked: amount exceeds limit on a debit-restricted BDT account
+### field-to-field: amount > userLimit.limit
 POST http://localhost:8080/api/transactions/validate
 Content-Type: application/json
 
-{ "userId": "USER-001", "transactionMode": "ONLINE", "debitCredit": "D",
-  "sourceAccount": "200001", "currency": "BDT", "amount": 15000 }
+{"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"100001","currency":"BDT","amount":15000}
 
-################## LOAN  (POST /api/loans/validate) ##################
+### T4 within limit -> VALID
+### no rule matches
+POST http://localhost:8080/api/transactions/validate
+Content-Type: application/json
 
-### L1 credit score below 600 -> blocked (LOAN)
+{"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"100001","currency":"BDT","amount":5000}
+
+### T5 cross-border high value -> BLOCKED  Blocked: cross-border high-value transfer needs manual review
+### several groups block; COMPLIANCE writes last
+POST http://localhost:8080/api/transactions/validate
+Content-Type: application/json
+
+{"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"200001","currency":"USD","amount":150000,"country":"OTHER"}
+
+### T6 rapid agent transfers -> BLOCKED  Blocked: too many high-value agent transfers today
+### VELOCITY overrides TRANSFER
+POST http://localhost:8080/api/transactions/validate
+Content-Type: application/json
+
+{"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"200001","currency":"BDT","amount":60000,"channel":"AGENT","country":"BD","dailyTxnCount":6}
+
+### T7 unknown user -> fail fast -> HTTP 422
+### first failing lookup stops the request; rules never run
+POST http://localhost:8080/api/transactions/validate
+Content-Type: application/json
+
+{"userId":"USER-999","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"200001","currency":"BDT","amount":100}
+
+### T8 USD above per-txn cap -> BLOCKED  Blocked: USD amount above the per-transaction cap
+### 4.2 no-arg lookup fxRates()
+POST http://localhost:8080/api/transactions/validate
+Content-Type: application/json
+
+{"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"200001","currency":"USD","amount":2000,"channel":"ONLINE","country":"BD"}
+
+### T9 high risk score -> BLOCKED  Blocked: transfer risk score is HIGH
+### 4.2 riskProfile(GetProduct, userId->customerId, channel, amount)
+POST http://localhost:8080/api/transactions/validate
+Content-Type: application/json
+
+{"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"100001","currency":"BDT","amount":120000,"channel":"AGENT","country":"BD","dailyTxnCount":1}
+
+################## LOAN  (LoanRuleService -> execute(request)) ##################
+
+### L1 credit score below 600 -> BLOCKED  Blocked: credit score below 600
+### customer lookup
 POST http://localhost:8080/api/loans/validate
 Content-Type: application/json
 
-{ "userId": "USER-004", "amount": 50000, "tenureMonths": 12, "purpose": "Personal" }
+{"userId":"USER-004","amount":50000,"tenureMonths":12,"purpose":"Personal"}
 
-### L2 good score -> valid
+### L2 good score -> VALID
+### no rule matches
 POST http://localhost:8080/api/loans/validate
 Content-Type: application/json
 
-{ "userId": "USER-001", "amount": 50000, "tenureMonths": 12, "purpose": "Personal" }
+{"userId":"USER-001","amount":50000,"tenureMonths":12,"purpose":"Personal"}
 
-################## ACCOUNT CLOSURE  (POST /api/account-closures/validate) ##################
+### L3 loan above 5,000,000 -> BLOCKED  Blocked: loan amount above 5,000,000 needs a branch review
+### loan = request data
+POST http://localhost:8080/api/loans/validate
+Content-Type: application/json
 
-### C1 outstanding balance -> blocked (CLOSURE)
+{"userId":"USER-001","amount":6000000,"tenureMonths":60,"purpose":"Home"}
+
+### L4 no customer row -> fail fast -> HTTP 422
+### customer lookup throws
+POST http://localhost:8080/api/loans/validate
+Content-Type: application/json
+
+{"userId":"USER-003","amount":50000,"tenureMonths":12,"purpose":"Personal"}
+
+### L5 EMI above 200,000 -> BLOCKED  Blocked: monthly installment above 200,000
+### 4.2 emi(amount, tenureMonths): values only
+POST http://localhost:8080/api/loans/validate
+Content-Type: application/json
+
+{"userId":"USER-001","amount":3000000,"tenureMonths":12,"purpose":"Business"}
+
+### L6 no tenure -> null Integer -> VALID
+### 4.2 tenureMonths null is passed as null; emi() uses 12
+POST http://localhost:8080/api/loans/validate
+Content-Type: application/json
+
+{"userId":"USER-001","amount":100000,"purpose":"Personal"}
+
+################## ACCOUNT CLOSURE  (ClosureRuleService -> execute(request, Map.of("settlement", quote))) ##################
+
+### C1 outstanding balance -> BLOCKED  Blocked: account has an outstanding balance
+### account lookup
 POST http://localhost:8080/api/account-closures/validate
 Content-Type: application/json
 
-{ "userId": "USER-001", "accountNo": "ACC-901", "reason": "Customer request" }
+{"userId":"USER-001","accountNo":"ACC-901","reason":"Customer request"}
 
-### C2 zero balance -> valid
+### C2 zero balance -> VALID
+### no rule matches
 POST http://localhost:8080/api/account-closures/validate
 Content-Type: application/json
 
-{ "userId": "USER-001", "accountNo": "ACC-900", "reason": "Customer request" }
+{"userId":"USER-001","accountNo":"ACC-900","reason":"Customer request"}
 
-################## Library admin (optional) ##################
-
-### list stored rules
-GET http://localhost:8080/admin/rules
-
-### builder palette for the transfer flow
-GET http://localhost:8080/admin/rules/fields?flow=TRANSFER_TRANSACTION
-
-################## LIBRARY SETUP via admin API (run once, in order) ##################
-### Prereq: business-data.sql already loaded (it also seeds rule_field_catalog).
-
-### 1a. define flow: transfer
-POST http://localhost:8080/admin/flows
+### C3 early closure (provided value) -> BLOCKED  Blocked: early-closure charges must be paid first
+### settlement passed in execute(request, Map)
+POST http://localhost:8080/api/account-closures/validate
 Content-Type: application/json
 
-{ "flowName": "TRANSFER_TRANSACTION", "groups": ["COMMON", "TRANSFER"] }
+{"userId":"USER-001","accountNo":"ACC-900","reason":"Customer request","earlyClosure":true}
 
-### 1b. define flow: loan
-POST http://localhost:8080/admin/flows
+### C4 dormant account -> BLOCKED  Blocked: dormant account closure needs compliance review
+### closure COMPLIANCE only (#flow guard)
+POST http://localhost:8080/api/account-closures/validate
 Content-Type: application/json
 
-{ "flowName": "LOAN_APPLICATION", "groups": ["COMMON", "LOAN"] }
+{"userId":"USER-001","accountNo":"ACC-902","reason":"Customer request"}
 
-### 1c. define flow: closure
-POST http://localhost:8080/admin/flows
+### C5 frozen account -> BLOCKED  Blocked: a frozen account cannot be closed
+### closure COMPLIANCE
+POST http://localhost:8080/api/account-closures/validate
 Content-Type: application/json
 
-{ "flowName": "ACCOUNT_CLOSURE", "groups": ["COMMON", "CLOSURE"] }
+{"userId":"USER-001","accountNo":"ACC-903","reason":"Customer request"}
 
-### 2a. map request -> flow (+ factType for the builder generator)
-POST http://localhost:8080/admin/flows/mappings
+### C6 KYC not verified -> BLOCKED  Blocked: KYC not verified
+### 4.2 overload user(String), value mode
+POST http://localhost:8080/api/account-closures/validate
 Content-Type: application/json
 
-{ "factType": "com.example.droolspoc.model.ValidationContext", "flowName": "TRANSFER_TRANSACTION" }
+{"userId":"USER-003","accountNo":"ACC-900","reason":"Customer request"}
 
-### 2b.
-POST http://localhost:8080/admin/flows/mappings
+### C7 unknown user -> fail fast -> HTTP 422
+### user(String) throws
+POST http://localhost:8080/api/account-closures/validate
 Content-Type: application/json
 
-{ "factType": "com.example.droolspoc.model.LoanValidationContext", "flowName": "LOAN_APPLICATION" }
+{"userId":"USER-999","accountNo":"ACC-900","reason":"Customer request"}
 
-### 2c.
-POST http://localhost:8080/admin/flows/mappings
-Content-Type: application/json
+################## Library admin ##################
 
-{ "factType": "com.example.droolspoc.model.ClosureValidationContext", "flowName": "ACCOUNT_CLOSURE" }
-
-### 3c. TRANSFER rule - over-limit (BUILDER: JSON -> DRL)
-POST http://localhost:8080/admin/rules
-Content-Type: application/json
-
-{ "ruleName": "Block over-limit debit-restricted BDT transaction", "agendaGroup": "TRANSFER", "sourceType": "BUILDER",
-  "sourceJson": "{\"ruleName\":\"Block over-limit debit-restricted BDT transaction\",\"flow\":\"TRANSFER_TRANSACTION\",\"agendaGroup\":\"TRANSFER\",\"salience\":10,\"match\":\"all\",\"conditions\":[{\"field\":\"transaction.currency\",\"operator\":\"==\",\"value\":\"BDT\"},{\"field\":\"product.drRes\",\"operator\":\"==\",\"value\":1},{\"field\":\"transaction.amount\",\"operator\":\">\",\"valueField\":\"userLimit.limit\"}],\"then\":{\"decision\":\"block\",\"message\":\"Blocked: amount exceeds limit on a debit-restricted BDT account\"}}" }
-
-### 3d. LOAN rule - credit score (BUILDER)
-POST http://localhost:8080/admin/rules
-Content-Type: application/json
-
-{ "ruleName": "Block loan below credit-score threshold", "agendaGroup": "LOAN", "sourceType": "BUILDER",
-  "sourceJson": "{\"ruleName\":\"Block loan below credit-score threshold\",\"flow\":\"LOAN_APPLICATION\",\"agendaGroup\":\"LOAN\",\"salience\":10,\"match\":\"all\",\"conditions\":[{\"field\":\"customer.creditScore\",\"operator\":\"<\",\"value\":600}],\"then\":{\"decision\":\"block\",\"message\":\"Blocked: credit score below 600\"}}" }
-
-### 3e. CLOSURE rule - outstanding balance (BUILDER)
-POST http://localhost:8080/admin/rules
-Content-Type: application/json
-
-{ "ruleName": "Block closure with outstanding balance", "agendaGroup": "CLOSURE", "sourceType": "BUILDER",
-  "sourceJson": "{\"ruleName\":\"Block closure with outstanding balance\",\"flow\":\"ACCOUNT_CLOSURE\",\"agendaGroup\":\"CLOSURE\",\"salience\":10,\"match\":\"all\",\"conditions\":[{\"field\":\"account.balance\",\"operator\":\">\",\"value\":0}],\"then\":{\"decision\":\"block\",\"message\":\"Blocked: account has an outstanding balance\"}}" }
-
-### 5. verify
-GET http://localhost:8080/admin/rules
+### lookups of a flow: method, parameters (mode DTO/VALUE, source property), value type, warnings
+GET http://localhost:8080/admin/flows/TRANSFER_TRANSACTION/lookups
 
 ###
-GET http://localhost:8080/admin/flows/overview
+GET http://localhost:8080/admin/flows/LOAN_APPLICATION/lookups
 
 ###
-GET http://localhost:8080/admin/rules/fields?flow=TRANSFER_TRANSACTION
+GET http://localhost:8080/admin/flows/ACCOUNT_CLOSURE/lookups
+
+### provided values of the closure flow
+GET http://localhost:8080/admin/flows/ACCOUNT_CLOSURE/provided
+
+### which lookups the active rules need (loan: userBlock is not needed -> skipped)
+GET http://localhost:8080/admin/flows/LOAN_APPLICATION/required-data
+
+### builder palette of a flow
+GET http://localhost:8080/admin/flows/TRANSFER_TRANSACTION/fields
+
+### flows with their groups
+GET http://localhost:8080/admin/flows
+
+### preview the generated DRL of a rule without saving it (fxRates comes from the no-argument lookup)
+POST http://localhost:8080/admin/rules/preview
+Content-Type: application/json
+
+{"ruleName":"Preview","flow":"TRANSFER_TRANSACTION","agendaGroup":"COMPLIANCE","salience":10,
+ "conditionTree":{"type":"GROUP","operator":"AND","children":[{"type":"CONDITION","field":"transaction.amount","operator":">","valueField":"fxRates.usdCapPerTxn"}]},
+ "then":{"decision":"block","message":"preview"}}
+
+### add a lookup with several parameters (list order = position; sourceProperty = value mode, omitted = DTO mode)
+### (example only - it fails with 400 "already used" because riskProfile is registered by the seed)
+POST http://localhost:8080/admin/flows/TRANSFER_TRANSACTION/lookups
+Content-Type: application/json
+
+{"serviceClass":"com.example.droolspoc.lookup.RiskLookupService","methodName":"riskProfile","targetName":"riskProfile",
+ "params":[{"paramType":"com.example.droolspoc.lookup.dto.GetProduct"},
+           {"paramType":"java.lang.String","sourceProperty":"userId"},
+           {"paramType":"java.lang.String","sourceProperty":"channel"},
+           {"paramType":"java.math.BigDecimal","sourceProperty":"amount"}]}
+
+### reload after editing RULE_* / RULE_FLOW_LOOKUP* rows directly in the DB
+POST http://localhost:8080/admin/flows/reload

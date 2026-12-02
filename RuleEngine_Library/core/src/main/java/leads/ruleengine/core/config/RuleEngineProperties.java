@@ -10,18 +10,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * rule-engine:
  *   admin:
  *     enabled: true          # expose /admin/rules and /admin/flows (default true)
- *   required-data:
- *     enabled: false         # demand-driven loading: needs() can answer false (default false)
- *     shadow: false          # compute + log, but needs() still answers true (default false)
- *     trust-drl-hints: true  # read "// @requires:" in hand-written DRL (default true)
+ *   lookups:
+ *     skip-unused: true      # run only the lookups whose key an active rule reads (default true)
  *   approval:
  *     enabled: true          # rule/group changes go through changeboard maker-checker (default false)
  *     app-id: 1              # used when the request has no X-App-Id header
  *     function-id: 101022    # changeboard / Centrino function the approval workflow is mapped to
  * </pre>
  *
- * <p>The builder's flow-to-fact-type mapping is NOT configured here - it lives in the database
- * ({@code REQUEST_FLOW_MAP.FACT_TYPE}), alongside the rest of the routing.</p>
+ * <p>Which lookups build a flow's context is NOT configured here - it lives in the database
+ * ({@code RULE_FLOW_LOOKUP}, {@code RULE_FLOW_PROVIDED}), alongside the rest of the routing.</p>
  *
  * @author K M Farhat Snigdah
  */
@@ -29,7 +27,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class RuleEngineProperties {
 
     private final Admin admin = new Admin();
-    private final RequiredData requiredData = new RequiredData();
+    private final Lookups lookups = new Lookups();
 
     private final Approval approval = new Approval();
 
@@ -37,8 +35,8 @@ public class RuleEngineProperties {
         return admin;
     }
 
-    public RequiredData getRequiredData() {
-        return requiredData;
+    public Lookups getLookups() {
+        return lookups;
     }
 
     public Approval getApproval() {
@@ -62,37 +60,18 @@ public class RuleEngineProperties {
     }
 
     /**
-     * Demand-driven context building. Off by default: {@code requiredData(..).needs(root)} then
-     * always answers true, so a service behaves exactly as before. Services that never call
-     * {@code requiredData(..)} are not affected by any of these settings.
+     * Context building (4.0.0). With {@code skip-unused} on (the default) a request runs only the lookup rows
+     * whose key an active builder rule reads; off, every lookup row of the flow runs on every request.
      */
-    public static class RequiredData {
-        private boolean enabled = false;
-        private boolean shadow = false;
-        private boolean trustDrlHints = true;
+    public static class Lookups {
+        private boolean skipUnused = true;
 
-        public boolean isEnabled() {
-            return enabled;
+        public boolean isSkipUnused() {
+            return skipUnused;
         }
 
-        public void setEnabled(boolean enabled) {
-            this.enabled = enabled;
-        }
-
-        public boolean isShadow() {
-            return shadow;
-        }
-
-        public void setShadow(boolean shadow) {
-            this.shadow = shadow;
-        }
-
-        public boolean isTrustDrlHints() {
-            return trustDrlHints;
-        }
-
-        public void setTrustDrlHints(boolean trustDrlHints) {
-            this.trustDrlHints = trustDrlHints;
+        public void setSkipUnused(boolean skipUnused) {
+            this.skipUnused = skipUnused;
         }
     }
 

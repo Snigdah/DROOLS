@@ -1,73 +1,171 @@
-# Drools Rule-Engine POC — 3 flows
+# Drools Rule-Engine POC — 3 flows on `com.leads:rule-engine` 4.2.0
 
-Spring Boot 3.5 + Java 21 + PostgreSQL. This app does **not** embed Drools — it is a
-business consumer of `com.leads:rule-engine` (the sibling `RuleEngine_Library`, **0.0.2**).
+Spring Boot 3.5.10 + Java 21. A business service that consumes the sibling `RuleEngine_Library`
+(**4.2.0**). It shows every way a 4.x service gets its rule context: **it doesn't build it** — the
+library builds it from the database:
 
-It demonstrates the full design: **one engine, three flows** (transfer, loan, account-closure),
-each flow with its own **builder** rules. The shared **COMMON** group still exists but is empty
-(the blocked-user and KYC DRL rules were removed), so services call
-`ruleEngine.execute(context, XRequest.class)` without a global context.
+- `RULE_FLOW_LOOKUP` + `RULE_FLOW_LOOKUP_PARAM` — methods the library calls, with their parameters
+- `RULE_FLOW_PROVIDED` — values the service passes itself
 
-## How the reuse works
-
-Every flow's context extends a shared base, `RuleContext` (holds `userId`, `user`, and the
-decision result). A rule placed in the shared COMMON group would be written against `RuleContext`
-and fire for any flow; the flow-specific rules match the concrete context.
-
-```
-request class ──▶ flow ──▶ ordered groups ──▶ rules
-TransactionRequest ▶ TRANSFER_TRANSACTION ▶ [COMMON, TRANSFER] ▶ over-limit, high-value, velocity, compliance
-LoanRequest        ▶ LOAN_APPLICATION     ▶ [COMMON, LOAN]     ▶ credit-score
-AccountCloseRequest▶ ACCOUNT_CLOSURE       ▶ [COMMON, CLOSURE]  ▶ outstanding-balance
+```java
+RuleResult result = ruleEngine.execute(request);                                  // transfer, loan
+RuleResult result = ruleEngine.execute(request, Map.of("settlement", quote));     // closure (+ provided value)
 ```
 
-## Rules (stored in `rule_definition`)
+No context class, no `buildContext()`, no `requiredData()`.
 
-| Rule | Group | Source |
-|------|-------|--------|
-| Over-limit debit-restricted BDT | TRANSFER | BUILDER (JSON → DRL) |
-| Loan below credit score | LOAN | BUILDER |
-| Closure with outstanding balance | CLOSURE | BUILDER |
+## Quick start (Windows CMD, Oracle `sentinel` profile — the default)
 
-Builder rules store both `source_json` (editable) and the generated `drl_text` (what runs).
-The engine only ever executes `drl_text`.
+Prerequisite: `JAVA_HOME` points to a JDK 21, Maven is on the `PATH`, rule-engine 4.2.0 is in Nexus.
 
-## Run
+**A) This database already runs the 4.1 POC (the Sentinel DB today)** — run once:
 
-```bash
-# 1. install the library (once), if not already in your ~/.m2
-mvn -f "../RuleEngine_Library/core/pom.xml" install
-
-# 2. database
-createdb -U postgres ruleengine
-psql -U postgres -d ruleengine -f db/schema.sql   # or let ddl-auto=update create tables
-psql -U postgres -d ruleengine -f db/data.sql     # rules + routing + demo rows
-
-# 3. run
-mvn clean spring-boot:run
+```bat
+cd /d "D:\RULE_ENGINE_UPDATE\POC 1 DRL\db\sentinel-oracle"
+run_sql.bat 07_upgrade_to_4_2_0.sql
+run_sql.bat 08_seed_4_2_0_additions.sql
 ```
 
-## Endpoints
-- `POST /api/transactions/validate` — transfer
-- `POST /api/loans/validate` — loan
-- `POST /api/account-closures/validate` — account closure
-- `GET /admin/rules`, `GET /admin/rules/fields?flow=…`, `POST /admin/rules` — library
-- `GET/POST/DELETE /admin/flows` and `/admin/flows/mappings` — library
+**B) A new / empty database** — run once instead of A:
 
-## Test personas (seeded)
+```bat
+cd /d "D:\RULE_ENGINE_UPDATE\POC 1 DRL\db\sentinel-oracle"
+run_sql.bat 01_create.sql
+run_sql.bat 02_seed.sql
+run_sql.bat 05_seed_rules.sql
+```
 
-| user | kyc | blocked | credit | note |
-|------|-----|---------|--------|------|
-| USER-001 | yes | no | 700 | the "happy" user |
-| USER-002 | yes | **yes** | 700 | blocked flag in data only (no rule uses it now) |
-| USER-003 | **no** | no | — | KYC flag in data only (no rule uses it now) |
-| USER-004 | yes | no | **550** | fails the loan credit-score rule |
+**Then start the app** (first CMD window, keep it open):
 
-Accounts: `100001` debit-restricted, `200001` not. `ACC-901` has a balance, `ACC-900` is zero.
+```bat
+cd /d "D:\RULE_ENGINE_UPDATE\POC 1 DRL"
+mvn -U clean spring-boot:run
+```
 
-See `test-requests.http` for ready-to-run calls (T1–T5 transfer, L1–L3 loan, C1–C3 closure).
+**And run every scenario** (second CMD window, when the log says `Started DroolsTransactionPocApplication`):
+
+```bat
+cd /d "D:\RULE_ENGINE_UPDATE\POC 1 DRL"
+powershell -ExecutionPolicy Bypass -File .\seed.ps1 -TestOnly
+```
+
+The script first lists each flow's context sources (method + parameters, provided values, which lookups
+run), then runs the 22 scenarios and prints `PASS`/`FAIL` for each and `22 passed, 0 failed` at the end.
+The same requests, one by one, are in `test-requests.http` (IntelliJ HTTP client).
+
+Rule data got messy while testing? Put the original rule set back:
+
+```bat
+cd /d "D:\RULE_ENGINE_UPDATE\POC 1 DRL\db\sentinel-oracle"
+run_sql.bat 90_clear_rules.sql
+run_sql.bat 05_seed_rules.sql
+```
+
+then restart the app. Details of every script: `db/sentinel-oracle/README.md`.
+
+## Flows
+
+| Flow | Request | Groups (fire order) | Context keys |
+|---|---|---|---|
+| TRANSFER_TRANSACTION | `TransactionRequest` | SECURITY → TRANSFER → VELOCITY → COMPLIANCE | `transaction`, `userLimit`, `product`, `user`, `userBlock`, `riskProfile`, `fxRates` |
+| LOAN_APPLICATION | `LoanRequest` | SECURITY → LOAN | `loan`, `customer`, `user`, `userBlock` (unused → skipped), `emi` |
+| ACCOUNT_CLOSURE | `AccountCloseRequest` | SECURITY → CLOSURE → COMPLIANCE | `account`, `user`, **`settlement` (provided)** |
+
+## Lookup methods (`com.example.droolspoc.lookup`) and their `RULE_FLOW_LOOKUP_PARAM` rows
+
+`DTO` = `SOURCE_PROPERTY` empty: the library creates the DTO and copies same-named request properties.
+`← x` = `SOURCE_PROPERTY x`: the library passes the request's `x` as it is.
+
+| Key | Method | Parameters (position order) | Flow |
+|---|---|---|---|
+| `transaction` | `TransactionLookupService.transaction` | `Transaction` DTO (request data, returned as-is) | transfer |
+| `userLimit` | `LimitLookupService.userLimit` | `GetUserLimit` DTO (userId, transactionMode) | transfer |
+| `product` | `ProductLookupService.product` | `GetProduct` DTO (sourceAccount) | transfer |
+| `user` | `UserLookupService.user` | `GetUser` DTO | transfer, loan |
+| `userBlock` | `UserLookupService.userBlock` | `GetUser` DTO — same DTO, other method | transfer, loan |
+| **`riskProfile`** | `RiskLookupService.riskProfile` | `GetProduct` DTO, `String customerId ← userId`, `String channel ← channel`, `BigDecimal amount ← amount` | transfer |
+| **`fxRates`** | `FxRateLookupService.fxRates` | *(none — no parameter rows)* | transfer |
+| `loan` | `LoanLookupService.loan` | `Loan` DTO (request data) | loan |
+| `customer` | `CustomerLookupService.customer` | `GetCustomer` DTO | loan |
+| **`emi`** | `EmiLookupService.emi` | `BigDecimal amount ← amount`, `Integer tenureMonths ← tenureMonths` | loan |
+| `account` | `AccountLookupService.account` | `GetAccount` DTO | closure |
+| **`user`** | `UserLookupService.user` *(overload)* | `String userId ← userId` | closure |
+
+`settlement` is not looked up: `ClosureRuleService` computes a `SettlementQuote` (`SettlementService`)
+and passes it. Its `RULE_FLOW_PROVIDED` row only declares the key and type — no method.
+
+## Scenarios covered
+
+| Feature | Where | Scenario |
+|---|---|---|
+| Several services and methods per flow, called in parallel | all flows | all |
+| Request data reaches rules through a lookup that returns its DTO | `transaction`, `loan` | T3, L3 |
+| One service, two methods, same DTO → `METHOD_NAME` picks the method | `user` / `userBlock` | T1, T2 |
+| A DTO with two copied keys | `GetUserLimit` | T3 |
+| A lookup returning `null` (not a failure — conditions on it are false) | `userBlock` | T2–T9 |
+| The same lookup registered in several flows | `user` | T2, C6 |
+| A lookup no active rule reads is skipped (`rule-engine.lookups.skip-unused`) | loan `userBlock` | seed.ps1 header |
+| A provided value: `execute(request, Map)` | closure `settlement` | C3 |
+| A failing lookup stops the request (fail fast, original exception → HTTP 422) | `user`, `customer` | T7, L4, C7 |
+| Field-to-field compare | `amount > userLimit.limit`, `amount > fxRates.usdCapPerTxn` | T3, T8 |
+| Same group code in two flows (COMPLIANCE) never cross-fires (`#flow` guard) | transfer, closure | T5, C4 |
+| **4.2** DTO + single values mixed in one method | `riskProfile` | T9 |
+| **4.2** Parameter name ≠ request property (`customerId ← userId`) | `riskProfile` | T9 |
+| **4.2** Single values only, no DTO | `emi` | L5 |
+| **4.2** A `null` request value passed to an `Integer` parameter | `emi` (`tenureMonths`) | L6 |
+| **4.2** No-argument method | `fxRates` | T8 |
+| **4.2** Overloaded method, chosen by `PARAM_TYPE` | `user(GetUser)` / `user(String)` | C6, C7 |
+
+19 builder rules (`db/sentinel-oracle/05_seed_rules.sql`).
+
+## Test personas
+
+| user | kyc | blocked | credit | limit |
+|---|---|---|---|---|
+| USER-001 | yes | no | 700 | 10,000 |
+| USER-002 | yes | **yes** | 700 | 10,000 |
+| USER-003 | **no** | no | — (no customer row) | 10,000 |
+| USER-004 | yes | no | **550** | 10,000 |
+
+Accounts: `100001` debit-restricted, `200001` not. Closure: `ACC-900` zero, `ACC-901` balance,
+`ACC-902` dormant, `ACC-903` frozen. `"earlyClosure": true` adds a 500 BDT settlement charge.
+Risk score: AGENT +40, ONLINE +20, debit-restricted +30, amount ≥ 100,000 +30 (HIGH ≥ 90).
+EMI: amount × (1 + 10% × years) ÷ months (12 months when `tenureMonths` is empty).
+USD cap per transfer: 1,000 (`poc.fx.usd-cap-per-txn` in `application.yml`).
+
+## Run on PostgreSQL (dev)
+
+```bat
+set SPRING_PROFILES_ACTIVE=default
+mvn -U clean spring-boot:run
+```
+
+`application.yml` points at `localhost:5432/ruleengine` with `ddl-auto=update`. After the first start,
+load `db/business-data.sql` with psql, then seed and test through the Admin API:
+
+```bat
+powershell -ExecutionPolicy Bypass -File .\seed.ps1 -Test
+```
+
+`db/cleanup.sql` empties the library tables to seed again.
+
+## How the pieces fit
+
+```
+Controller -> XRuleService -> ruleEngine.execute(request[, provided])
+                                  |  library: request class -> flow
+                                  |  runs the lookups the active rules read, in parallel
+                                  |  (arguments built from RULE_FLOW_LOOKUP_PARAM)
+                                  |  fires the flow's groups in order
+                                  v
+                              RuleResult (valid, permissionDenied, message) -> response DTO
+```
+
+At startup the library resolves every lookup row (class, exact method signature, bean, how each argument
+is built) and every provided row, and regenerates every builder rule; a bad row or a rule reading an
+unknown key stops startup with a list of the problems.
 
 ## Tests
-```bash
-mvn test
-```
+
+`mvn test` — `TransactionRuleServiceTest` (services with a mocked engine), `TransactionControllerTest`
+(`@WebMvcTest`). Rule behaviour itself: `seed.ps1 -TestOnly` against the running app.

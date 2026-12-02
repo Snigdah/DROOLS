@@ -1,7 +1,7 @@
 package leads.ruleengine.core.service;
 
-import leads.ruleengine.core.config.RuleEngineProperties;
 import leads.ruleengine.core.dto.RequiredData;
+import leads.ruleengine.core.lookup.LookupRegistry;
 import leads.ruleengine.core.model.RuleDefinition;
 import leads.ruleengine.core.model.RuleFieldCatalog;
 import leads.ruleengine.core.model.RuleFlow;
@@ -25,18 +25,15 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /**
- * Computes {@link RequiredData} for every flow ONCE per reload and serves it from memory.
+ * Computes, for every flow, which context keys (roots) its active builder rules read - once per reload,
+ * served from memory. Internal since 4.0.0: {@link RuleExecutionService} uses it to skip lookups no active
+ * rule reads; services no longer call it.
  *
- * <p>The firing set of a flow mirrors exactly what {@link DecisionFlowResolver} focuses at runtime:
- * active shared groups plus the flow's own active groups, and inside them only active rules. An
- * inactive flow fires nothing, so it needs nothing.</p>
+ * <p>The firing set mirrors what {@link DecisionFlowResolver} focuses at runtime: active shared groups plus
+ * the flow's own active groups, and inside them only active rules. An inactive flow fires nothing, so it
+ * needs nothing. A rule whose SOURCE_JSON cannot be read makes the flow "run every lookup".</p>
  *
- * <p><b>Order matters:</b> {@link RuleBaseProvider#reload()} and {@link DecisionFlowResolver#reload()}
- * call {@link #reload()} BEFORE they swap in new rules / routing - "data first, rules second" - so a
- * new rule never runs for a new request before its data is being loaded.</p>
- *
- * <p>Never breaks a reload and never fails a request: any error while analysing keeps the previous
- * answers (or, for a flow never analysed, "load everything").</p>
+ * <p>Never breaks a reload: any error while analysing keeps the previous answers.</p>
  *
  * @author K M Farhat Snigdah
  */
@@ -50,7 +47,7 @@ public class RequiredDataResolver {
     private final RuleDefinitionRepository ruleRepository;
     private final RuleFieldCatalogRepository catalogRepository;
     private final FieldUsageAnalyzer analyzer;
-    private final RuleEngineProperties properties;
+    private final LookupRegistry lookupRegistry;
 
     /** flow id -> answer. Swapped atomically. */
     private volatile Map<Long, RequiredData> byFlowId = Map.of();
@@ -62,16 +59,16 @@ public class RequiredDataResolver {
                                 RuleDefinitionRepository ruleRepository,
                                 RuleFieldCatalogRepository catalogRepository,
                                 FieldUsageAnalyzer analyzer,
-                                RuleEngineProperties properties) {
+                                LookupRegistry lookupRegistry) {
         this.flowRepository = flowRepository;
         this.groupRepository = groupRepository;
         this.ruleRepository = ruleRepository;
         this.catalogRepository = catalogRepository;
         this.analyzer = analyzer;
-        this.properties = properties;
+        this.lookupRegistry = lookupRegistry;
     }
 
-    /** Per-request call: a map read, no I/O. Unknown flow -> load everything. */
+    /** Per-request call: a map read, no I/O. Unknown flow -> run every lookup. */
     public RequiredData forFlow(Long flowId) {
         RequiredData data = byFlowId.get(flowId);
         return data != null ? data : RequiredData.everything(String.valueOf(flowId), Set.of());
@@ -88,18 +85,33 @@ public class RequiredDataResolver {
         try {
             doReload();
         } catch (RuntimeException e) {
-            // keep the previous answers; never break a reload of rules/routing because of this
             log.error("RequiredData reload failed - keeping previous answers.", e);
         }
     }
 
+    /**
+     * The first ACTIVE builder rule of the flow (in any of its own or shared groups, whether the group is
+     * active or not) that reads {@code root} - used to refuse deleting a lookup row that is still in use.
+     */
+    @Transactional(readOnly = true)
+    public Optional<RuleDefinition> activeRuleReading(Long flowId, String root) {
+        Map<String, String> pathByKey = pathsForFlow(flowId);
+        for (RuleDefinition rule : ruleRepository.findByActiveTrue()) {
+            RuleGroup g = rule.getGroup();
+            boolean inFlow = g != null && (g.isShared() || g.getFlow().getId().equals(flowId));
+            if (!inFlow || !RuleDefinition.SOURCE_BUILDER.equals(rule.getSourceType())) {
+                continue;
+            }
+            Optional<Set<String>> used = analyzer.fieldsOf(rule);
+            if (used.isPresent() && used.get().stream().anyMatch(f -> rootOf(f, pathByKey).equals(root))) {
+                return Optional.of(rule);
+            }
+        }
+        return Optional.empty();
+    }
+
     private void doReload() {
-        boolean trustHints = properties.getRequiredData().isTrustDrlHints();
-
         List<RuleFieldCatalog> catalog = catalogRepository.findAll();
-        Map<String, String> pathByKey = new HashMap<>();
-        catalog.forEach(c -> pathByKey.putIfAbsent(c.getFieldKey(), c.getDrlPath()));
-
         Map<Long, List<RuleDefinition>> rulesByGroup = ruleRepository.findByActiveTrue().stream()
                 .filter(r -> r.getGroup() != null)
                 .collect(Collectors.groupingBy(r -> r.getGroup().getId()));
@@ -113,21 +125,22 @@ public class RequiredDataResolver {
         Map<String, RequiredData> freshByCode = new HashMap<>();
 
         for (RuleFlow flow : flowRepository.findAll()) {
-            Set<String> known = knownRoots(flow, catalog, groups, rulesByGroup, pathByKey, trustHints);
+            Set<String> known = new TreeSet<>(lookupRegistry.typesFor(flow.getId()).keySet());
+            Map<String, String> pathByKey = paths(catalog, flow.getId());
             RequiredData data;
             if (!flow.isActive()) {
-                data = RequiredData.nothing(flow.getFlowCode(), known);   // inactive flow fires nothing
+                data = RequiredData.nothing(flow.getFlowCode(), known);
             } else {
                 List<RuleGroup> firing = new ArrayList<>(sharedActive);
                 groups.stream()
                         .filter(g -> !g.isShared() && g.isActive() && g.getFlow().getId().equals(flow.getId()))
                         .forEach(firing::add);
-                data = analyse(flow.getFlowCode(), firing, rulesByGroup, pathByKey, known, trustHints);
+                data = analyse(flow.getFlowCode(), firing, rulesByGroup, pathByKey, known);
             }
             freshById.put(flow.getId(), data);
             freshByCode.put(flow.getFlowCode(), data);
-            log.info("RequiredData {}: complete={} roots={} fields={}",
-                    data.flowCode(), data.complete(), data.roots(), data.fields());
+            log.info("RequiredData {}: complete={} roots={} known={}",
+                    data.flowCode(), data.complete(), data.roots(), data.knownRoots());
         }
 
         this.byFlowId = Map.copyOf(freshById);
@@ -136,14 +149,13 @@ public class RequiredDataResolver {
 
     private RequiredData analyse(String flowCode, List<RuleGroup> firing,
                                  Map<Long, List<RuleDefinition>> rulesByGroup,
-                                 Map<String, String> pathByKey, Set<String> known, boolean trustHints) {
+                                 Map<String, String> pathByKey, Set<String> known) {
         Set<String> fields = new TreeSet<>();
         for (RuleGroup group : firing) {
             for (RuleDefinition rule : rulesByGroup.getOrDefault(group.getId(), List.of())) {
-                Optional<Set<String>> used = analyzer.fieldsOf(rule, trustHints);
+                Optional<Set<String>> used = analyzer.fieldsOf(rule);
                 if (used.isEmpty()) {
-                    log.info("RequiredData {}: rule '{}' ({}) usage unknown -> flow loads everything.",
-                            flowCode, rule.getRuleName(), rule.getSourceType());
+                    log.info("RequiredData {}: rule '{}' cannot be analysed -> every lookup runs.", flowCode, rule.getRuleName());
                     return RequiredData.everything(flowCode, known);
                 }
                 fields.addAll(used.get());
@@ -155,25 +167,24 @@ public class RequiredDataResolver {
         return new RequiredData(flowCode, roots, fields, known, true);
     }
 
-    /** Every root this flow can have: its catalog rows (own + shared) plus roots named by DRL hints. */
-    private Set<String> knownRoots(RuleFlow flow, List<RuleFieldCatalog> catalog, List<RuleGroup> groups,
-                                   Map<Long, List<RuleDefinition>> rulesByGroup,
-                                   Map<String, String> pathByKey, boolean trustHints) {
-        Set<String> known = new TreeSet<>();
-        catalog.stream()
-                .filter(c -> c.getFlow() == null || c.getFlow().getId().equals(flow.getId()))
-                .forEach(c -> known.add(rootOf(c.getFieldKey(), pathByKey)));
-        if (trustHints) {
-            groups.stream()
-                    .filter(g -> g.isShared() || g.getFlow().getId().equals(flow.getId()))
-                    .flatMap(g -> rulesByGroup.getOrDefault(g.getId(), List.of()).stream())
-                    .filter(r -> RuleDefinition.SOURCE_DRL.equals(r.getSourceType()))
-                    .map(r -> analyzer.drlHint(r.getDrlText()))
-                    .flatMap(Optional::stream)
-                    .flatMap(Set::stream)
-                    .forEach(f -> known.add(rootOf(f, pathByKey)));
+    private Map<String, String> pathsForFlow(Long flowId) {
+        return paths(catalogRepository.findForFlow(flowId), flowId);
+    }
+
+    /** field key -> drlPath for one flow: its own rows win over shared rows with the same key. */
+    private static Map<String, String> paths(List<RuleFieldCatalog> catalog, Long flowId) {
+        Map<String, String> out = new HashMap<>();
+        for (RuleFieldCatalog c : catalog) {
+            if (c.getFlow() == null) {
+                out.putIfAbsent(c.getFieldKey(), c.getDrlPath());
+            }
         }
-        return known;
+        for (RuleFieldCatalog c : catalog) {
+            if (c.getFlow() != null && c.getFlow().getId().equals(flowId)) {
+                out.put(c.getFieldKey(), c.getDrlPath());
+            }
+        }
+        return out;
     }
 
     /** {@code "userLimit.limit"} -> catalog path {@code "userLimit!.limit"} -> root {@code "userLimit"}. */

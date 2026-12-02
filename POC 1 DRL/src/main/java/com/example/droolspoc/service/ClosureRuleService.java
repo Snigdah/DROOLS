@@ -2,62 +2,47 @@ package com.example.droolspoc.service;
 
 import com.example.droolspoc.dto.AccountCloseRequest;
 import com.example.droolspoc.dto.AccountCloseResponse;
-import com.example.droolspoc.model.ClosureValidationContext;
-import com.example.droolspoc.lookup.ClosureLookupService;
+import com.example.droolspoc.model.SettlementQuote;
 import leads.ruleengine.core.context.RuleResult;
 import leads.ruleengine.core.service.RuleExecutionService;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.ExecutorService;
+import java.util.Map;
 
 /**
- * Account-closure flow. The account + user lookups run in PARALLEL on virtual threads via
- * {@link ClosureLookupService}. Runs the shared COMMON rules plus the CLOSURE rule.
+ * Account-closure flow (ACCOUNT_CLOSURE).
+ *
+ * <p>Scenario covered: <b>lookups + a provided value</b>. The library looks up {@code account}
+ * ({@code AccountLookupService}) and {@code user} ({@code UserLookupService.user(String)} - 4.2: an overload,
+ * called with the request's userId as a single value); the service adds a value it
+ * computed itself, the {@link SettlementQuote}, under key {@code settlement}:</p>
+ * <pre>
+ *   ruleEngine.execute(request, Map.of("settlement", quote));
+ * </pre>
+ * <p>The key must be declared in RULE_FLOW_PROVIDED (TARGET_NAME settlement, PROVIDED_TYPE SettlementQuote).
+ * Passing an undeclared key, a key that is a lookup, or another type fails with IllegalArgumentException.</p>
  */
 @Service
 public class ClosureRuleService {
 
-    private final RuleExecutionService ruleEngine;
-    private final ExecutorService lookupExecutor;
-    private final ClosureLookupService lookup;
+    /** TARGET_NAME of the closure flow's RULE_FLOW_PROVIDED row. */
+    static final String SETTLEMENT_KEY = "settlement";
 
-    public ClosureRuleService(RuleExecutionService ruleEngine,
-                              @Qualifier("lookupExecutor") ExecutorService lookupExecutor,
-                              ClosureLookupService lookup) {
+    private final RuleExecutionService ruleEngine;
+    private final SettlementService settlementService;
+
+    public ClosureRuleService(RuleExecutionService ruleEngine, SettlementService settlementService) {
         this.ruleEngine = ruleEngine;
-        this.lookupExecutor = lookupExecutor;
-        this.lookup = lookup;
+        this.settlementService = settlementService;
     }
 
     public AccountCloseResponse validate(AccountCloseRequest request) {
-        ClosureValidationContext context = buildContext(request);
-        RuleResult result = ruleEngine.execute(context, AccountCloseRequest.class);   // decision is returned by the library
+        // Step 1: business logic the service runs anyway - compute the settlement.
+        SettlementQuote quote = settlementService.quote(request);
 
-        return new AccountCloseResponse(
-                result.isValid(),
-                result.isPermissionDenied(),
-                result.getMessage());
-    }
+        // Step 2: pass it to the engine; account and user are still looked up by the library.
+        RuleResult result = ruleEngine.execute(request, Map.of(SETTLEMENT_KEY, quote));
 
-    private ClosureValidationContext buildContext(AccountCloseRequest request) {
-        var accountF = CompletableFuture.supplyAsync(() -> lookup.account(request.getAccountNo()), lookupExecutor);
-        var userF    = CompletableFuture.supplyAsync(() -> lookup.user(request.getUserId()), lookupExecutor);
-
-        try {
-            CompletableFuture.allOf(accountF, userF).join();
-        } catch (CompletionException e) {
-            if (e.getCause() instanceof ResponseStatusException rse) throw rse;
-            throw e;
-        }
-
-        ClosureValidationContext context = new ClosureValidationContext();
-        context.setUserId(request.getUserId());
-        context.setUser(userF.join());
-        context.setAccount(accountF.join());
-        return context;
+        return new AccountCloseResponse(result.isValid(), result.isPermissionDenied(), result.getMessage());
     }
 }

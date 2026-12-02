@@ -1,6 +1,6 @@
 -- =============================================================================
 --  Rule-engine CLEANUP (PostgreSQL / pgAdmin)
---  Wipes the FOUR library tables so you can re-seed flows / groups / fields / rules
+--  Wipes the SEVEN library tables (incl. rule_flow_lookup, rule_flow_lookup_param, rule_flow_provided) so you can re-seed flows / groups / fields / rules
 --  through the Admin API (seed.ps1 / seed.sh, or the curl steps in seed-via-api.md).
 --  Your business data (the re_* tables) is NOT touched.
 --
@@ -21,11 +21,14 @@ ORDER BY table_name;
 --  even if some don't exist. Business re_* tables are left alone.
 --
 --  AFTER running this:
---    1. RESTART the POC app  → Hibernate (ddl-auto=update) recreates the 4 tables
---       in the new 3.0.0 shape (empty).
---    2. Run seed.ps1 / seed.sh (or the curl steps) → seeds everything via the API.
+--    1. RESTART the POC app  → Hibernate (ddl-auto=update) recreates the 7 tables
+--       in the 4.2.0 shape (empty).
+--    2. Run seed.ps1 -Test → seeds everything via the API and runs the scenarios.
 -- -----------------------------------------------------------------------------
 
+DROP TABLE IF EXISTS rule_flow_provided CASCADE;
+DROP TABLE IF EXISTS rule_flow_lookup_param CASCADE;
+DROP TABLE IF EXISTS rule_flow_lookup   CASCADE;
 DROP TABLE IF EXISTS rule_definition    CASCADE;
 DROP TABLE IF EXISTS rule_group         CASCADE;
 DROP TABLE IF EXISTS rule_field_catalog CASCADE;
@@ -35,6 +38,9 @@ DROP TABLE IF EXISTS rule_flow          CASCADE;
 DROP TABLE IF EXISTS flow_group         CASCADE;
 DROP TABLE IF EXISTS request_flow_map   CASCADE;
 
+DROP SEQUENCE IF EXISTS rule_flow_provided_seq;
+DROP SEQUENCE IF EXISTS rule_flow_lookup_param_seq;
+DROP SEQUENCE IF EXISTS rule_flow_lookup_seq;
 DROP SEQUENCE IF EXISTS rule_definition_seq;
 DROP SEQUENCE IF EXISTS rule_group_seq;
 DROP SEQUENCE IF EXISTS rule_field_catalog_seq;
@@ -49,7 +55,7 @@ DROP SEQUENCE IF EXISTS request_flow_map_seq;
 --  the API right after. (Uncomment the lines below to use.)
 -- -----------------------------------------------------------------------------
 
--- TRUNCATE rule_definition, rule_group, rule_flow, rule_field_catalog RESTART IDENTITY CASCADE;
+-- TRUNCATE rule_flow_provided, rule_flow_lookup_param, rule_flow_lookup, rule_definition, rule_group, rule_flow, rule_field_catalog RESTART IDENTITY CASCADE;
 -- ALTER SEQUENCE rule_flow_seq          RESTART WITH 1;
 -- ALTER SEQUENCE rule_group_seq         RESTART WITH 1;
 -- ALTER SEQUENCE rule_definition_seq    RESTART WITH 1;

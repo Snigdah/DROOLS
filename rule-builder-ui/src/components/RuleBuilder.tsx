@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BuilderRuleSpec, ConditionNode, Decision, FieldCatalogRow, RuleView } from '../api/ruleEngineApi'
-import { api } from '../api/ruleEngineApi'
+import { api, isApprovalSubmission } from '../api/ruleEngineApi'
 import type { FlowMeta } from '../data/catalog'
+import { rootOf } from '../data/catalog'
+import type { KeyTypes } from '../lib/drlPreview'
 import { cleanSpec, validate } from '../lib/drlPreview'
 import { toTree, blankGroup, countLeaves, depthOf } from '../lib/tree'
 import ConditionTree from './ConditionTree'
@@ -16,7 +18,7 @@ function parsedOf(rule: RuleView): Record<string, unknown> | null {
 
 export default function RuleBuilder({
   flows, editing, presetFlow, presetGroup, onBack, onCancel, onSaved,
-}: { flows: FlowMeta[]; editing?: RuleView | null; presetFlow?: string; presetGroup?: string; onBack: () => void; onCancel: () => void; onSaved: (name: string) => void }) {
+}: { flows: FlowMeta[]; editing?: RuleView | null; presetFlow?: string; presetGroup?: string; onBack: () => void; onCancel: () => void; onSaved: (message: string) => void }) {
   const initial = (editing && parsedOf(editing)) || null
   const flowExists = (code: string) => flows.some(f => f.flowCode === code)
   // builder rules live in a flow's own groups (not the shared COMMON group)
@@ -43,6 +45,9 @@ export default function RuleBuilder({
   const [elseMessage, setElseMessage]   = useState(initialElse?.message ?? '')
 
   const [fields, setFields] = useState<FieldCatalogRow[]>([])
+  // context keys of the flow: lookup key -> return type, provided key -> PROVIDED_TYPE
+  const [keyTypes, setKeyTypes] = useState<KeyTypes>({})
+  const [providedKeys, setProvidedKeys] = useState<string[]>([])
   const [fieldsLoading, setFieldsLoading] = useState(true)
   const [fieldsError, setFieldsError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -61,6 +66,15 @@ export default function RuleBuilder({
         if (resetTree.current || tree === null) { setTree(blankGroup('AND', f)); resetTree.current = false }
       })
       .catch((err: unknown) => { if (alive) { setFields([]); setFieldsLoading(false); setFieldsError(err instanceof Error ? err.message : String(err)) } })
+    Promise.all([api.lookups(flow), api.provided(flow)])
+      .then(([l, p]) => {
+        if (!alive) return
+        const t: KeyTypes = {}
+        l.forEach(x => { if (x.valueType) t[x.targetName] = x.valueType })
+        p.forEach(x => { t[x.targetName] = x.providedType })
+        setKeyTypes(t); setProvidedKeys(p.map(x => x.targetName))
+      })
+      .catch(() => { if (alive) { setKeyTypes({}); setProvidedKeys([]) } })
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flow])
@@ -74,6 +88,8 @@ export default function RuleBuilder({
   }
   const check = validate(spec, fields)
   const leafCount = countLeaves(activeTree)
+  // fields whose context key has no lookup / provided row: the engine rejects rules on them
+  const missingRoots = [...new Set(fields.map(f => rootOf(f)).filter(r => Object.keys(keyTypes).length > 0 && !(r in keyTypes)))]
   const nestDepth = depthOf(activeTree)
 
   function changeFlow(next: string) {
@@ -88,14 +104,17 @@ export default function RuleBuilder({
     const body = { ruleName: name, sourceType: 'BUILDER' as const, sourceJson: JSON.stringify(cleanSpec(spec)), createdBy: 'farhat' }
     setSaving(true); setSaveError(null)
     try {
+      let res: unknown
       if (editing) {
-        await api.updateRule(editing.id, body)
+        res = await api.updateRule(editing.id, body)
       } else {
         const grp = flows.find(f => f.flowCode === flow)?.groups.find(g => g.code === agendaGroup && !g.shared)
         if (!grp) { setSaveError('Pick a flow group for this rule — builder rules can’t go in the shared COMMON group.'); setSaving(false); return }
-        await api.saveRuleInGroup(grp.id, body)
+        res = await api.saveRuleInGroup(grp.id, body)
       }
-      onSaved(name)
+      onSaved(isApprovalSubmission(res)
+        ? `"${name}" sent for approval (set #${res.setId}) — it goes live after a checker approves`
+        : `"${name}" saved`)
     } catch (err: unknown) {
       setSaveError(err instanceof Error ? err.message : String(err))
       setSaving(false)
@@ -128,7 +147,7 @@ export default function RuleBuilder({
                     {flows.map(f => <option key={f.flowCode} value={f.flowCode}>{f.label} · {f.flowCode}</option>)}
                   </select>
                 )}
-                {flowMeta?.factType && <span className="sub mono" style={{ marginTop: 2 }}>routes on {flowMeta.factSimpleName}</span>}
+                {flowMeta && <span className="sub mono" style={{ marginTop: 2 }}>request {flowMeta.requestSimpleName}</span>}
               </div>
               <div className="field">
                 <label>Agenda group {locked && <span className="sub">— fixed</span>}</label>
@@ -159,6 +178,21 @@ export default function RuleBuilder({
           </div>
           <div className="card-body">
             {fieldsError && <div className="banner banner-err"><IconClose width={16} height={16} /><div><b>Couldn't load fields.</b> {fieldsError}</div></div>}
+
+            {Object.keys(keyTypes).length > 0 && (
+              <div className="ctx-keys" style={{ marginBottom: 12 }}>
+                <span className="sub" style={{ marginRight: 4 }}>Context keys:</span>
+                {Object.keys(keyTypes).map(k => (
+                  <span key={k} className={'ctx-key' + (providedKeys.includes(k) ? ' prov' : '')}
+                    title={(providedKeys.includes(k) ? 'provided by the service · ' : 'looked up · ') + keyTypes[k]}>{k}</span>
+                ))}
+              </div>
+            )}
+            {missingRoots.length > 0 && (
+              <div className="banner banner-err" style={{ marginBottom: 12 }}><IconClose width={16} height={16} />
+                <div>Fields on <b>{missingRoots.join(', ')}</b> have no lookup or provided row in this flow — a rule using them is rejected. Add the key under Flows → this flow → Context sources.</div>
+              </div>
+            )}
 
             <div className="tree-tip">
               Build any logic by nesting groups — e.g. <span className="mono">(A AND B) OR (C AND D)</span>. Each group chooses AND or OR.
@@ -235,7 +269,7 @@ export default function RuleBuilder({
       </div>
 
       <div className="preview-col">
-        {flowMeta && <PreviewPanel spec={spec} fields={fields} flow={flowMeta} />}
+        {flowMeta && <PreviewPanel spec={spec} fields={fields} flow={flowMeta} types={keyTypes} />}
         <p style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 12, lineHeight: 1.5, textAlign: 'center' }}>
           Live preview · <span className="mono">POST /admin/rules/preview</span>
         </p>
