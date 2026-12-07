@@ -70,7 +70,7 @@
         <dependency>
             <groupId>com.leads</groupId>
             <artifactId>rule-engine</artifactId>
-            <version>4.5.2</version>
+            <version>4.5.3</version>
         </dependency>
 
         <!-- Test -->

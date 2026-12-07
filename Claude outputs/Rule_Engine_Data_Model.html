@@ -353,7 +353,7 @@ td .ty,.ty{font-family:var(--font-mono);font-size:12px;color:var(--fg-2)}
     <a href="#about" class="cur" aria-current="page">Data Model Reference</a>
   </nav>
   <div class="bar-right">
-    <span class="pill">Version <b>4.5.2</b></span>
+    <span class="pill">Version <b>4.5.3</b></span>
     <span class="pill">Format <b>Single-page HTML</b></span>
   </div>
 </div></header>
@@ -362,12 +362,12 @@ td .ty,.ty{font-family:var(--font-mono);font-size:12px;color:var(--fg-2)}
   <nav class="crumbs" aria-label="Breadcrumb">
     <a href="#about">Documentation</a><span class="sl">/</span>
     <a href="#overview">Rule Engine Library</a><span class="sl">/</span>
-    <span>4.5.2</span><span class="sl">/</span>
+    <span>4.5.3</span><span class="sl">/</span>
     <span class="cur">Data Model Reference</span>
   </nav>
   <div class="hero hero-api">
     <div class="hero-main">
-      <div class="prodline"><span class="product">Rule Engine Library</span><span class="tag tag-ver">4.5.2</span><span class="tag tag-ok">Current release</span></div>
+      <div class="prodline"><span class="product">Rule Engine Library</span><span class="tag tag-ver">4.5.3</span><span class="tag tag-ok">Current release</span></div>
       <h1>Rule Engine Data Model Reference</h1>
       <p class="subtitle">The seven tables, the field catalog and one complete set of sample data</p>
       <div class="abstract">
@@ -379,7 +379,7 @@ td .ty,.ty{font-family:var(--font-mono);font-size:12px;color:var(--fg-2)}
         <a class="btn btn-sec" href="#t-catalog">Field catalog</a>
         <a class="btn btn-ghost" href="#flowthrough">Follow a request</a>
       </div>
-      <div class="chips" aria-label="Platform"><span class="chip">Oracle</span><span class="chip">PostgreSQL</span><span class="chip">7 tables</span><span class="chip">rule-engine 4.5.2</span></div>
+      <div class="chips" aria-label="Platform"><span class="chip">Oracle</span><span class="chip">PostgreSQL</span><span class="chip">7 tables</span><span class="chip">rule-engine 4.5.3</span></div>
     </div>
     <dl class="facts" aria-label="Sample data">
       <div><dt>Flows</dt><dd>3</dd></div>
@@ -448,9 +448,9 @@ td .ty,.ty{font-family:var(--font-mono);font-size:12px;color:var(--fg-2)}
 <main>
 <section id="about">
   <h2><span class="chap">Preface.</span> About this reference</h2>
-  <p class="intro">This reference describes every database table the <strong>rule engine</strong> of the Rule Engine Library (<code>com.leads:rule-engine</code> 4.5.2) reads and writes, column by column, filled with one consistent set of sample data, so you can see how a flow, its rules and its context sources fit together before you write your own seed script.</p>
+  <p class="intro">This reference describes every database table the <strong>rule engine</strong> of the Rule Engine Library (<code>com.leads:rule-engine</code> 4.5.3) reads and writes, column by column, filled with one consistent set of sample data, so you can see how a flow, its rules and its context sources fit together before you write your own seed script.</p>
   <p>The sample data is the rule set of the reference service <strong>POC 1 DRL</strong> as a fresh install creates it (<code>01_create.sql</code>, <code>02_seed.sql</code>, <code>05_seed_rules.sql</code>): three flows, 9 groups, 19 rules, 17 catalog fields, 14 lookups with 17 parameter rows and 1 provided value. Ids are the values the sequences give on an empty schema. Every row is valid: the library starts with it and the 22 POC test scenarios pass.</p>
-  <div class="adm note"><span class="ic" aria-hidden="true">i</span><div><div class="t">Note</div><p><strong>Version.</strong> The seven rule-engine tables have not changed since 4.2.0; this reference is current for 4.5.2. The rule engine reads them while <code>rule-engine.enabled</code> is <code>true</code> (the default, 4.4.0).</p><p><strong>The second engine.</strong> Since 4.3.0 the library also has a <strong>decision engine</strong>, with its own eight <code>DECISION_*</code> tables: the same seven with <code>DECISION_</code> names plus <code>DECISION_FLOW_RESULT</code>. They are described in the companion <em>Decision Engine Data Model Reference</em> (<code>Decision_Engine_Data_Model.html</code>) and are read only while <code>decision-engine.enabled</code> is <code>true</code>. A service that uses only the rule engine needs none of them. Integration steps for both engines are in the <em>Rule Engine Developer Guide</em> (Part I rule engine, Part II decision engine).</p></div></div>
+  <div class="adm note"><span class="ic" aria-hidden="true">i</span><div><div class="t">Note</div><p><strong>Version.</strong> The seven rule-engine tables have not changed since 4.2.0; this reference is current for 4.5.3. The rule engine reads them while <code>rule-engine.enabled</code> is <code>true</code> (the default, 4.4.0).</p><p><strong>The second engine.</strong> Since 4.3.0 the library also has a <strong>decision engine</strong>, with its own eight <code>DECISION_*</code> tables: the same seven with <code>DECISION_</code> names plus <code>DECISION_FLOW_RESULT</code>. They are described in the companion <em>Decision Engine Data Model Reference</em> (<code>Decision_Engine_Data_Model.html</code>) and are read only while <code>decision-engine.enabled</code> is <code>true</code>. A service that uses only the rule engine needs none of them. Integration steps for both engines are in the <em>Rule Engine Developer Guide</em> (Part I rule engine, Part II decision engine).</p></div></div>
   <h3>Developed by</h3>
   <div class="authors"><div class="author"><div class="nm">K M Farhat Snigdah</div><div class="rl">Leads Corporation Limited</div></div></div>
   <h3>Document conventions</h3>
@@ -785,7 +785,7 @@ SELECT pr.TARGET_NAME, 'provided', NULL, NULL, pr.PROVIDED_TYPE, NULL
 
 <section id="app-ddl">
   <h2><span class="chap">Appendix B.</span> Reference DDL</h2>
-  <p class="intro">The library's <code>db/oracle/schema-oracle.sql</code>, as shipped in the 4.5.2 jar (unchanged since 4.2.0, so its header still says 4.2.0). The decision engine's DDL is in the Decision Engine Data Model Reference.</p>
+  <p class="intro">The library's <code>db/oracle/schema-oracle.sql</code>, as shipped in the 4.5.3 jar (unchanged since 4.2.0, so its header still says 4.2.0). The decision engine's DDL is in the Decision Engine Data Model Reference.</p>
 <div class="code tall"><div class="code-head"><span class="lang">sql</span><span class=file>schema-oracle.sql</span><button class="copy" type="button">Copy</button></div><pre><span class="c">-- =============================================================================</span>
 <span class="c">--  Rule Engine library 4.2.0 - Oracle schema (reference DDL) - 7 tables, FK-linked</span>
 <span class="c">-- =============================================================================</span>
@@ -977,7 +977,7 @@ CREATE INDEX IX_RULE_FLOW_PROVIDED_FLOW ON RULE_FLOW_PROVIDED (FLOW_ID);
 </div>
 <footer class="foot"><div class="wrap foot-in gutter">
   <span>© 2026 Leads Corporation Limited · Developed by K M Farhat Snigdah</span>
-  <span>Rule Engine Library 4.5.2 · Rule Engine Data Model Reference</span>
+  <span>Rule Engine Library 4.5.3 · Rule Engine Data Model Reference</span>
 </div></footer><script>
 (function(){
   function copyText(btn, text, sel){

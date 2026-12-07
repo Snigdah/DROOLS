@@ -1,7 +1,7 @@
-# Drools Rule-Engine POC — 3 flows on `com.leads:rule-engine` 4.2.0
+# Drools Rule-Engine POC — `com.leads:rule-engine` 4.5.3 (3 rule-engine flows + 3 decision flows)
 
 Spring Boot 3.5.10 + Java 21. A business service that consumes the sibling `RuleEngine_Library`
-(**4.2.0**). It shows every way a 4.x service gets its rule context: **it doesn't build it** — the
+(**4.5.3**). It shows every way a 4.x service gets its rule context: **it doesn't build it** — the
 library builds it from the database:
 
 - `RULE_FLOW_LOOKUP` + `RULE_FLOW_LOOKUP_PARAM` — methods the library calls, with their parameters
@@ -16,9 +16,9 @@ No context class, no `buildContext()`, no `requiredData()`.
 
 ## Quick start (Windows CMD, Oracle `sentinel` profile — the default)
 
-Prerequisite: `JAVA_HOME` points to a JDK 21, Maven is on the `PATH`, rule-engine 4.2.0 is in Nexus.
+Prerequisite: `JAVA_HOME` points to a JDK 21, Maven is on the `PATH`, rule-engine 4.5.3 is in Nexus.
 
-**A) This database already runs the 4.1 POC (the Sentinel DB today)** — run once:
+**A) This database still has the 4.1 POC schema** — run once:
 
 ```bat
 cd /d "D:\RULE_ENGINE_UPDATE\POC 1 DRL\db\sentinel-oracle"
@@ -170,7 +170,7 @@ unknown key stops startup with a list of the problems.
 `mvn test` — `TransactionRuleServiceTest` (services with a mocked engine), `TransactionControllerTest`
 (`@WebMvcTest`). Rule behaviour itself: `seed.ps1 -TestOnly` against the running app.
 
-## Decision engine flows (rule-engine 4.5.2, `decisionEngine.execute()`, return-based rules)
+## Decision engine flows (rule-engine 4.5.3, `decisionEngine.execute()`, return-based rules)
 
 Three more flows run on the second engine of the library (`DECISION_*` tables, admin API `/admin/decision/...`).
 Code: `com.example.droolspoc.decision` (dto, model, lookup, service, controller). Enabled in `application.yml`
@@ -189,6 +189,15 @@ to is `null`.
 | `/api/decisions/deposit-opening` | DEPOSIT_OPENING | `approved` BOOLEAN · `reason` STRING (7 branches) · `interestRate` DOUBLE (`rate - 0.5` / `rate + 0.25` / rate) · `maturityAmount` NUMBER (`amount + amount * rate * tenure / 1200`, nested OP) · `productCode` STRING · `tenureDays` LONG (`tenure * 30`) | overloads in value mode, DTO + value, no-argument lookup, null-safe path `holder.riskBand!.level` |
 
 18 rules, 18 result keys - every key has exactly one rule, every data type is used.
+
+Each decision service reads the result map into a typed object with the library's `DecisionResults` (4.5.3)
+(`CardDecisionResult`, `CashWithdrawalDecisionResult`, `DepositDecisionResult` in `decision/dto`) and still returns
+the map itself:
+
+```java
+Map<String, Object> out = decisionEngine.execute(request);
+CardDecisionResult result = DecisionResults.fill(out, new CardDecisionResult());   // or DecisionResults.to(out, CardDecisionResult.class)
+```
 
 **4.5.1:** a STRING key also takes a number (a calculation, a numeric field) - written as plain text.
 **4.5.2:** a key may have several rules, but only ONE active (e.g. "Annual fee" and a switched-off "Annual fee v2");
@@ -214,7 +223,7 @@ from each rule's `resultKey` at startup.
 
 ### Run and test
 
-1. Library: rule-engine 4.5.2 installed/deployed (`mvn clean install` in `RuleEngine_Library`).
+1. Library: rule-engine 4.5.3 installed/deployed (`mvn clean install` in `RuleEngine_Library`).
 2. POC: `mvn -U clean spring-boot:run`.
 3. `powershell -ExecutionPolicy Bypass -File .\decision-test.ps1` - prints each flow's lookups / provided /
    required data and result keys (with the rule that computes each), then runs 27 scenarios (D1-D8 card,

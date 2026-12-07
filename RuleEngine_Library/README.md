@@ -1,4 +1,4 @@
-# Rule Engine Starter (`com.leads:rule-engine`) — 4.5.2
+# Rule Engine Starter (`com.leads:rule-engine`) — 4.5.3
 
 A shared Spring Boot starter that gives any Microcube service a Drools rule engine with
 **runtime rule authoring** (Visual Rule Builder JSON), **DB-driven flow routing** and, from 4.0.0,
@@ -25,7 +25,9 @@ RuleResult result = ruleEngine.execute(request);
 > true/false - written as plain text (`150000.00` → `"150000"`, `7.5` → `"7.5"`, `true` → `"true"`) ·
 > 4.5.2 decision engine only: a result key may have **several rules, but only one active** (older versions,
 > alternatives); `RESULT_ID` is no longer unique - run the POC's `D05_decision_rule_result.sql` once (drops
-> `UK_DEC_DEFINITION_RESULT`, adds `IX_DEC_DEFINITION_RESULT`).
+> `UK_DEC_DEFINITION_RESULT`, adds `IX_DEC_DEFINITION_RESULT`) ·
+> 4.5.3 decision engine only: helper `DecisionResults.fill(out, target)` / `DecisionResults.to(out, Type.class)` copies
+> the result map into your own object by property name (see [§11](#11-decision-engine)). No schema change, no other change.
 >
 > **4.x is a breaking release.** `execute(context, X.class)`, `requiredData(..)`, hand-written DRL
 > rules and the context-class setters are gone. See [§9 Upgrading from 3.x](#9-upgrading-from-3x).
@@ -55,7 +57,7 @@ The full manual (both engines, Admin API reference with examples) is the **Rule 
 <dependency>
     <groupId>com.leads</groupId>
     <artifactId>rule-engine</artifactId>
-    <version>4.5.2</version>
+    <version>4.5.3</version>
 </dependency>
 ```
 
@@ -440,6 +442,25 @@ if (!Boolean.TRUE.equals(approved)) {
 }
 ```
 
+**Into your own object: `DecisionResults` (4.5.3).** Instead of casting every value, copy the map into a class of your
+service; each property gets the result key with the same name:
+
+```java
+public class CardDecision {                       // your class: setters, wrapper types
+    private Boolean approved;                     // BOOLEAN
+    private String cardTier;                      // STRING
+    private BigDecimal approvedLimit;             // NUMBER
+    // getters / setters
+}
+
+CardDecision d = DecisionResults.fill(out, new CardDecision());   // leads.ruleengine.decision.context
+CardDecision d = DecisionResults.to(out, CardDecision.class);     // or: the library creates it (no-arg constructor)
+```
+
+A key with no property is ignored, a property with no key is left as it is, a `null` value is set (not into a
+primitive). A property whose type differs from the key's Java type (e.g. `Integer` for a NUMBER key) throws
+`IllegalArgumentException` - there is no conversion.
+
 Every key of the flow is always in the map (read-only, in id order); a value is `null` when no active rule computes the
 key, no branch holds and there is no `otherwise`, a field is missing, or the flow is off. A NUMBER key is always a
 `BigDecimal`, even for whole numbers.
@@ -475,7 +496,7 @@ decision-engine:
     function-id: 101027         # the decision engine's changeboard / Centrino function
 ```
 
-1. The DBA runs `db/oracle/decision-schema-oracle.sql` once per service schema (eight tables, up to date with 4.5.2).
+1. The DBA runs `db/oracle/decision-schema-oracle.sql` once per service schema (eight tables, unchanged since 4.5.2).
 2. Seed `DECISION_FLOW`, `DECISION_GROUP`, `DECISION_FLOW_LOOKUP` (+ `_PARAM`), `DECISION_FLOW_PROVIDED` and
    `DECISION_FIELD_CATALOG` exactly as for the rule engine (§3), using the `DECISION_*_SEQ` sequences.
 3. Seed the flow's result keys in `DECISION_FLOW_RESULT` (§11.1).
@@ -563,7 +584,9 @@ the consequence `result.set("approvedLimit", DecisionValues.as(<value>, "NUMBER"
 computes it (`null` = no active rule - the key is free for a new rule) and, since 4.5.2, `inactiveRules`
 (`[{id, name}]`, the switched-off rules of the key). `RuleView` has `resultId`.
 
-**Upgrading from 4.5.0 / 4.5.1 to 4.5.2:** drop the unique constraint - `ALTER TABLE DECISION_DEFINITION DROP
+**Upgrading from 4.5.2 to 4.5.3:** change the dependency version only - no schema or behaviour change.
+
+**Upgrading from 4.5.0 / 4.5.1 to 4.5.2 (or later):** drop the unique constraint - `ALTER TABLE DECISION_DEFINITION DROP
 CONSTRAINT UK_DEC_DEFINITION_RESULT DROP INDEX;` and `CREATE INDEX IX_DEC_DEFINITION_RESULT ON DECISION_DEFINITION
 (RESULT_ID);` (the POC's `D05_decision_rule_result.sql` does both and is safe to re-run). 4.5.2 also runs against a
 schema that still has the constraint - only a second rule for a key is then refused by the database.
