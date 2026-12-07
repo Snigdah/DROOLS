@@ -8,6 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * <p>Example ({@code application.yaml}):</p>
  * <pre>
  * rule-engine:
+ *   enabled: true            # switch the rule engine on (default true; false = no RULE_* tables needed)
  *   admin:
  *     enabled: true          # expose /admin/rules and /admin/flows (default true)
  *   lookups:
@@ -26,10 +27,25 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "rule-engine")
 public class RuleEngineProperties {
 
+    /**
+     * Master switch (default true). Off, none of the rule engine's beans, entities or endpoints exist, so a
+     * service that uses only the decision engine needs no RULE_* tables. Read by
+     * {@code RuleEngineAutoConfiguration}; kept here so it is bound and documented with the rest.
+     */
+    private boolean enabled = true;
+
     private final Admin admin = new Admin();
     private final Lookups lookups = new Lookups();
 
     private final Approval approval = new Approval();
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
 
     public Admin getAdmin() {
         return admin;

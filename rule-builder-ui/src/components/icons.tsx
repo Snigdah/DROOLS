@@ -49,3 +49,6 @@ export const IconFileCode = (p: SVGProps<SVGSVGElement>) => (
 export const IconBack = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M15 6l-6 6 6 6"/></svg>
 )
+export const IconPanel = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg>
+)

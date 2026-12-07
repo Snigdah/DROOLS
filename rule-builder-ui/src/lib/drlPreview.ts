@@ -19,7 +19,7 @@ const NEG: Record<string, string> = {
 }
 
 // ---- normalise ---------------------------------------------------------------
-function cleanNode(node: ConditionNode): ConditionNode {
+export function cleanNode(node: ConditionNode): ConditionNode {
   if (isGroup(node)) {
     return { type: 'GROUP', operator: node.operator, children: node.children.map(cleanNode) }
   }
@@ -115,10 +115,15 @@ function renderRule(name: string, group: string, salience: number, flowId: numbe
   ].join('\n')
 }
 
-export function generateDrl(spec: BuilderRuleSpec, flow: FlowMeta, fields: FieldCatalogRow[], types: KeyTypes = {}): string {
+/** Where the generated DRL lives: the rule engine's defaults, or the decision engine's own package and result class. */
+export interface DrlTarget { drlPackage: string; resultClass: string }
+const RULE_ENGINE_TARGET: DrlTarget = { drlPackage: 'leads.ruleengine.generated', resultClass: 'leads.ruleengine.core.context.RuleResult' }
+
+export function generateDrl(spec: BuilderRuleSpec, flow: FlowMeta, fields: FieldCatalogRow[], types: KeyTypes = {},
+                            target: DrlTarget = RULE_ENGINE_TARGET): string {
   const name = `${flow.flowCode}.${spec.agendaGroup}::${spec.ruleName?.trim() || 'Untitled rule'}`
   const salience = spec.salience ?? 0
-  const header = `package leads.ruleengine.generated;\n\nglobal leads.ruleengine.core.context.RuleResult result;\n\n`
+  const header = `package ${target.drlPackage};\n\nglobal ${target.resultClass} result;\n\n`
   const rules = [
     renderRule(name, spec.agendaGroup, salience, flow.id,
       genNode(spec.conditionTree, fields, types, false), spec.then.decision, spec.then.message),
@@ -150,7 +155,7 @@ export function valueLabel(leaf: ConditionLeaf, fields: FieldCatalogRow[]): stri
 }
 
 // ---- client-side validation (server does the real compile check) ------------
-function validateNode(node: ConditionNode, fields: FieldCatalogRow[]): string | null {
+export function validateNode(node: ConditionNode, fields: FieldCatalogRow[]): string | null {
   if (isGroup(node)) {
     if (node.children.length === 0) return 'Every group needs at least one condition.'
     for (const c of node.children) {

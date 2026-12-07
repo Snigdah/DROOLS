@@ -9,7 +9,7 @@
 // -----------------------------------------------------------------------------
 import { useCallback, useEffect, useState } from 'react'
 import type { FieldCatalogRow, LookupParamRequest, LookupParamView, LookupView, ProvidedView, RequiredDataView } from '../api/ruleEngineApi'
-import { api } from '../api/ruleEngineApi'
+import { useEngine } from '../engine'
 import { rootOf, simpleName } from '../data/catalog'
 import { IconPlus, IconTrash, IconClose, IconLayers } from './icons'
 
@@ -59,14 +59,18 @@ function errText(e: unknown): string { return e instanceof Error ? e.message : S
 
 /** "used" chip: is the key read by an active rule (i.e. will the lookup run)? */
 function UsedChip({ k, req }: { k: string; req: RequiredDataView | null }) {
+  const prop = useEngine().kind === 'decision' ? 'decision-engine' : 'rule-engine'
   if (!req) return null
   if (!req.complete) return <span className="ctx-chip run" title="Some rule could not be analysed - every lookup runs">runs</span>
   return req.roots.includes(k)
     ? <span className="ctx-chip run" title="Read by an active rule">used</span>
-    : <span className="ctx-chip skip" title="No active rule reads it - the lookup is skipped (rule-engine.lookups.skip-unused)">unused · skipped</span>
+    : <span className="ctx-chip skip" title={`No active rule reads it - the lookup is skipped (${prop}.lookups.skip-unused)`}>unused · skipped</span>
 }
 
 export default function ContextPanel({ flowCode, flash }: { flowCode: string; flash: (m: string) => void }) {
+  const engine = useEngine()
+  const api = engine.api
+  const T = engine.tablePrefix
   const [lookups, setLookups] = useState<LookupView[]>([])
   const [provided, setProvided] = useState<ProvidedView[]>([])
   const [fields, setFields] = useState<FieldCatalogRow[]>([])
@@ -91,7 +95,7 @@ export default function ContextPanel({ flowCode, flash }: { flowCode: string; fl
       ])
       setLookups(l); setProvided(p); setFields(f); setReq(r)
     } catch (e) { setErr(errText(e)) } finally { setLoading(false) }
-  }, [flowCode])
+  }, [flowCode, api])
 
   useEffect(() => { setLoading(true); void load() }, [load])
 
@@ -139,8 +143,8 @@ export default function ContextPanel({ flowCode, flash }: { flowCode: string; fl
 
   const providedKeys = provided.map(p => p.targetName)
   const callLine = providedKeys.length === 0
-    ? 'RuleResult result = ruleEngine.execute(request);'
-    : `RuleResult result = ruleEngine.execute(request, Map.of(${providedKeys.map(k => `"${k}", ${k}`).join(', ')}));`
+    ? `${engine.resultType} result = ${engine.callVar}.execute(request);`
+    : `${engine.resultType} result = ${engine.callVar}.execute(request, Map.of(${providedKeys.map(k => `"${k}", ${k}`).join(', ')}));`
 
   if (loading) return <div className="card" style={{ marginTop: 18 }}><div className="card-body"><span className="inline-load"><span className="spinner sm" /> loading context sources…</span></div></div>
 
@@ -165,7 +169,7 @@ export default function ContextPanel({ flowCode, flash }: { flowCode: string; fl
 
           {open === 'lookup' && (
             <div className="ctx-form">
-              <div className="ctx-form-title">New lookup <span className="faint">— RULE_FLOW_LOOKUP + RULE_FLOW_LOOKUP_PARAM · the engine calls this method and builds each argument from the request</span></div>
+              <div className="ctx-form-title">New lookup <span className="faint">— {T}_FLOW_LOOKUP + {T}_FLOW_LOOKUP_PARAM · the engine calls this method and builds each argument from the request</span></div>
               <div className="ctx-form-grid">
                 <input className="input" placeholder="Key (TARGET_NAME), e.g. riskProfile" value={lk.targetName} onChange={e => setLk({ ...lk, targetName: e.target.value.trim() })} />
                 <input className="input mono" placeholder="Service class FQN, e.g. com.example.droolspoc.lookup.RiskLookupService" value={lk.serviceClass} onChange={e => setLk({ ...lk, serviceClass: e.target.value })} />
@@ -212,7 +216,7 @@ export default function ContextPanel({ flowCode, flash }: { flowCode: string; fl
 
           {open === 'provided' && (
             <div className="ctx-form">
-              <div className="ctx-form-title">New provided value <span className="faint">— RULE_FLOW_PROVIDED · no method: the service passes it in execute(request, Map)</span></div>
+              <div className="ctx-form-title">New provided value <span className="faint">— {T}_FLOW_PROVIDED · no method: the service passes it in execute(request, Map)</span></div>
               <div className="ctx-form-grid two">
                 <input className="input" placeholder="Key (TARGET_NAME), e.g. settlement" value={pv.targetName} onChange={e => setPv({ ...pv, targetName: e.target.value.trim() })} />
                 <input className="input mono" placeholder="Class FQN, e.g. com.example.droolspoc.model.SettlementQuote" value={pv.providedType} onChange={e => setPv({ ...pv, providedType: e.target.value })} />
@@ -229,7 +233,7 @@ export default function ContextPanel({ flowCode, flash }: { flowCode: string; fl
             </div>
           )}
 
-          <div className="ctx-sub">Lookups <span className="faint">· RULE_FLOW_LOOKUP · run in parallel per request</span></div>
+          <div className="ctx-sub">Lookups <span className="faint">· {T}_FLOW_LOOKUP · run in parallel per request</span></div>
           {lookups.length === 0 ? <div className="fl-empty-grp">No lookups for this flow.</div> : (
             <table className="table ctx-table">
               <thead><tr><th>Key</th><th>Method</th><th>Returns</th><th>Arguments (built from the request)</th><th>Rules</th><th></th></tr></thead>
@@ -257,7 +261,7 @@ export default function ContextPanel({ flowCode, flash }: { flowCode: string; fl
             </table>
           )}
 
-          <div className="ctx-sub" style={{ marginTop: 18 }}>Provided values <span className="faint">· RULE_FLOW_PROVIDED · passed by the service, never looked up</span></div>
+          <div className="ctx-sub" style={{ marginTop: 18 }}>Provided values <span className="faint">· {T}_FLOW_PROVIDED · passed by the service, never looked up</span></div>
           {provided.length === 0 ? <div className="fl-empty-grp">None — this flow is called with <span className="mono">execute(request)</span> only.</div> : (
             <table className="table ctx-table">
               <thead><tr><th>Key</th><th>Type the caller passes</th><th>Status</th><th>Rules</th><th></th></tr></thead>
@@ -327,7 +331,7 @@ export default function ContextPanel({ flowCode, flash }: { flowCode: string; fl
                     <td>{f.label}</td>
                     <td><span className="badge badge-group">{f.dataType}</span></td>
                     <td className="mono">{f.drlPath}</td>
-                    <td>{keys.has(root) ? <span className="ctx-key">{root}</span> : <span className="ctx-chip err" title="No RULE_FLOW_LOOKUP / RULE_FLOW_PROVIDED row for this key">{root} · missing</span>}</td>
+                    <td>{keys.has(root) ? <span className="ctx-key">{root}</span> : <span className="ctx-chip err" title={`No ${T}_FLOW_LOOKUP / ${T}_FLOW_PROVIDED row for this key`}>{root} · missing</span>}</td>
                     <td className="cell-actions">
                       {f.flow !== null && (
                         <button className="icon-btn danger" title="Delete field"

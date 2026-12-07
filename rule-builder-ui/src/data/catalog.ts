@@ -74,10 +74,16 @@ export const FLOW_ACCENT: Record<string, string> = {
   TRANSFER_TRANSACTION: '#2056d6',
   LOAN_APPLICATION: '#b5790b',
   ACCOUNT_CLOSURE: '#6d49d4',
+  // decision engine flows
+  CARD_ISSUANCE: '#0f9d6c',
+  CASH_WITHDRAWAL: '#c2410c',
+  DEPOSIT_OPENING: '#0e7490',
 }
 export const GROUP_COLOR: Record<string, string> = {
   COMMON: '#6d49d4', SECURITY: '#0e7490', TRANSFER: '#2056d6', VELOCITY: '#c98400',
   COMPLIANCE: '#e03b4b', LOAN: '#0f9d6c', CLOSURE: '#7c5cff',
+  // decision engine groups
+  OFFER: '#0f9d6c', ELIGIBILITY: '#b5790b', LIMITS: '#c98400', PRODUCT: '#2056d6',
 }
 export const accentOf = (flowName: string): string => FLOW_ACCENT[flowName] ?? '#2056d6'
 export const groupColor = (g: string): string => GROUP_COLOR[g] ?? '#64748b'

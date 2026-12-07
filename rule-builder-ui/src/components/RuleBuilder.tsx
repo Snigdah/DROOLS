@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BuilderRuleSpec, ConditionNode, Decision, FieldCatalogRow, RuleView } from '../api/ruleEngineApi'
-import { api, isApprovalSubmission } from '../api/ruleEngineApi'
+import { isApprovalSubmission } from '../api/ruleEngineApi'
+import { useEngine } from '../engine'
 import type { FlowMeta } from '../data/catalog'
 import { rootOf } from '../data/catalog'
 import type { KeyTypes } from '../lib/drlPreview'
@@ -19,6 +20,7 @@ function parsedOf(rule: RuleView): Record<string, unknown> | null {
 export default function RuleBuilder({
   flows, editing, presetFlow, presetGroup, onBack, onCancel, onSaved,
 }: { flows: FlowMeta[]; editing?: RuleView | null; presetFlow?: string; presetGroup?: string; onBack: () => void; onCancel: () => void; onSaved: (message: string) => void }) {
+  const { api } = useEngine()
   const initial = (editing && parsedOf(editing)) || null
   const flowExists = (code: string) => flows.some(f => f.flowCode === code)
   // builder rules live in a flow's own groups (not the shared COMMON group)

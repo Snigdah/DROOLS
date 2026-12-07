@@ -22,6 +22,12 @@ rule-engine:
     app-id: 1                               # Sentinel's app id (X-App-Id overrides)
     function-id: 101022                     # Centrino workflow 40 "ruleEngine" (approver role rule-engine)
 
+decision-engine:
+  approval:
+    enabled: ${DECISION_ENGINE_APPROVAL:true}  # same as the rule engine; DECISION_ENGINE_APPROVAL=false to switch off
+    app-id: 1
+    function-id: 101027                     # the decision engine's changeboard / Centrino function (needs its workflow)
+
 changeboard:
   # Centrino through the API gateway (9999) - the same base the Sentinel UI uses. 9080 is Keycloak:
   # a lookup there returns 404, and changeboard then AUTO-APPROVES every change.

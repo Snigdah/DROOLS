@@ -2,6 +2,7 @@ package leads.ruleengine.core.config;
 
 import leads.ruleengine.core.context.GlobalContext;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -30,9 +31,15 @@ import java.util.concurrent.Executors;
  * and exception handling. It is scoped to {@code leads.ruleengine.core}, so it never
  * reaches - and never clashes with - the consumer's own components.</p>
  *
+ * <p><b>On by default</b> ({@code rule-engine.enabled=true}, also when the property is missing), so every
+ * existing service starts unchanged. A service that uses only the decision engine sets
+ * {@code rule-engine.enabled: false}: then none of the rule engine's beans, entities, endpoints or
+ * {@code RULE_*} table reads exist.</p>
+ *
  * @author K M Farhat Snigdah
  */
 @AutoConfiguration
+@ConditionalOnProperty(prefix = "rule-engine", name = "enabled", havingValue = "true", matchIfMissing = true)
 @ComponentScan(basePackages = "leads.ruleengine.core")
 @EntityScan(basePackages = "leads.ruleengine.core.model")
 @EnableJpaRepositories(basePackages = "leads.ruleengine.core.repository")

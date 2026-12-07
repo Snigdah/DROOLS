@@ -23,12 +23,21 @@ spring:
         format_sql: true
 
 
-# Rule-engine library (com.leads:rule-engine 4.2.0)
-#   The context is built by the library from RULE_FLOW_LOOKUP + RULE_FLOW_LOOKUP_PARAM (methods and their
-#   parameters) and RULE_FLOW_PROVIDED (values the service passes).
+# Rule-engine library (com.leads:rule-engine 4.5.0) - two engines, each with its own master switch.
+# Rule engine: the context is built by the library from RULE_FLOW_LOOKUP + RULE_FLOW_LOOKUP_PARAM (methods and
+# their parameters) and RULE_FLOW_PROVIDED (values the service passes).
 rule-engine:
+  enabled: true            # default true
   lookups:
     skip-unused: true      # do not call lookups whose key no active rule reads (default true)
+
+# Decision engine: a second, independent engine on the DECISION_* tables, used by the three
+# decision flows (CARD_ISSUANCE, CASH_WITHDRAWAL, DEPOSIT_OPENING) through decisionEngine.execute(..).
+# Needs the DECISION_* tables: on Oracle run db/sentinel-oracle/decision_setup.bat once (ddl-auto: none there).
+decision-engine:
+  enabled: true            # default false
+  lookups:
+    skip-unused: true      # CASH_WITHDRAWAL's customer lookup is read by no rule -> never called
 
 # POC values read by FxRateLookupService.fxRates() - the no-argument lookup (context key fxRates)
 poc:

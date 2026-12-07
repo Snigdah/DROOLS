@@ -59,6 +59,26 @@ public class GlobalExceptionHandler {
         return ResponseEntity.internalServerError().body(body);
     }
 
+    /** Decision engine (4.3.0): no DECISION_FLOW row for the request class. */
+    @ExceptionHandler(leads.ruleengine.decision.exception.FlowNotConfiguredException.class)
+    public ResponseEntity<Map<String, Object>> handleDecisionFlowNotConfigured(
+            leads.ruleengine.decision.exception.FlowNotConfiguredException ex) {
+
+        Map<String, Object> body = base(HttpStatus.BAD_REQUEST, "Decision flow not configured");
+        body.put("message", ex.getMessage());
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    /** Decision engine (4.3.0): a lookup failed with a checked exception (wrapped by the library). */
+    @ExceptionHandler(leads.ruleengine.decision.lookup.LookupFailedException.class)
+    public ResponseEntity<Map<String, Object>> handleDecisionLookupFailed(
+            leads.ruleengine.decision.lookup.LookupFailedException ex) {
+
+        Map<String, Object> body = base(HttpStatus.INTERNAL_SERVER_ERROR, "Lookup failed");
+        body.put("message", ex.getMessage());
+        return ResponseEntity.internalServerError().body(body);
+    }
+
     private Map<String, Object> base(HttpStatus status, String error) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("timestamp", Instant.now().toString());

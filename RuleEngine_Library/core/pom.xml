@@ -36,9 +36,9 @@
 
 	<groupId>com.leads</groupId>
 	<artifactId>rule-engine</artifactId>
-	<version>4.2.0</version>
+	<version>4.5.2</version>
 	<name>core</name>
-	<description>Drools rule engine (runtime rule upload + DB-driven flow routing) as a shared starter for Microcube services</description>
+	<description>Drools rule engine and decision engine (runtime rule upload + DB-driven flow routing) as a shared starter for Microcube services</description>
 
 	<developers>
 		<developer>

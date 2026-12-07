@@ -3,6 +3,7 @@ import type { ReactNode, CSSProperties } from 'react'
 import type { RuleView } from '../api/ruleEngineApi'
 import type { FlowMeta } from '../data/catalog'
 import { prettyFlow, groupColor } from '../data/catalog'
+import { resultKeyOf } from '../lib/decisionSpec'
 import { IconRules, IconBuilder, IconFileCode, IconFlows, IconPlus, IconEdit, IconTrash, IconClose } from './icons'
 
 function Stat({ icon, accent, value, label }: { icon: ReactNode; accent: string; value: number; label: string }) {
@@ -99,7 +100,7 @@ export default function RulesList({
                   <tr key={r.id} style={r.active ? undefined : { opacity: .55 }}>
                     <td>
                       <div className="rule-name">{r.ruleName}</div>
-                      <div className="rule-desc">group #{r.groupId}</div>
+                      <div className="rule-desc">group #{r.groupId}{resultKeyOf(r.sourceJson) ? <> · returns <span className="mono">{resultKeyOf(r.sourceJson)}</span></> : null}</div>
                     </td>
                     <td>{labelOf(r.flowCode)}</td>
                     <td><span className="grp-cell"><span className="gc-dot" style={{ background: groupColor(r.groupCode) }} /><span className={'badge ' + (r.groupCode === 'COMMON' ? 'badge-common' : 'badge-group')}>{r.groupCode}</span></span></td>

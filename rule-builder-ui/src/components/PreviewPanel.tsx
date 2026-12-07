@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, Fragment } from 'react'
 import type { ReactNode } from 'react'
 import type { BuilderRuleSpec, ConditionNode, FieldCatalogRow, RulePreviewResponse } from '../api/ruleEngineApi'
-import { api, isGroup } from '../api/ruleEngineApi'
+import { isGroup } from '../api/ruleEngineApi'
+import { useEngine } from '../engine'
 import type { FlowMeta } from '../data/catalog'
 import { generateDrl, toJson, validate, cleanSpec, fieldLabel, opLabel, valueLabel } from '../lib/drlPreview'
 import type { KeyTypes } from '../lib/drlPreview'
@@ -11,7 +12,7 @@ type Tab = 'plain' | 'json' | 'drl'
 
 const KEYWORDS = /\b(package|import|global|rule|agenda-group|salience|when|then|end|eval|this)\b/g
 
-function highlightDrl(src: string): ReactNode[] {
+export function highlightDrl(src: string): ReactNode[] {
   return src.split('\n').map((line, i) => {
     const parts = line.split(/("[^"]*")/g)
     const nodes: ReactNode[] = parts.map((part, j) => {
@@ -32,7 +33,7 @@ function highlightDrl(src: string): ReactNode[] {
 }
 
 // recursive Plain-English rendering of the condition tree
-function PlainNode({ node, fields, top = false }: { node: ConditionNode; fields: FieldCatalogRow[]; top?: boolean }): ReactNode {
+export function PlainNode({ node, fields, top = false }: { node: ConditionNode; fields: FieldCatalogRow[]; top?: boolean }): ReactNode {
   if (isGroup(node)) {
     if (node.children.length === 0) return <span className="pl-empty">no conditions yet…</span>
     const word = node.operator === 'AND' ? 'ALL of these are true' : 'ANY of these is true'
@@ -55,6 +56,8 @@ function PlainNode({ node, fields, top = false }: { node: ConditionNode; fields:
 export default function PreviewPanel({
   spec, fields, flow, types = {},
 }: { spec: BuilderRuleSpec; fields: FieldCatalogRow[]; flow: FlowMeta; types?: KeyTypes }) {
+  const engine = useEngine()
+  const api = engine.api
   const [tab, setTab] = useState<Tab>('plain')
   const [server, setServer] = useState<RulePreviewResponse | null>(null)
   const [offline, setOffline] = useState(false)
@@ -78,7 +81,7 @@ export default function PreviewPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
-  const drlText = server?.drl ?? generateDrl(spec, flow, fields, types)
+  const drlText = server?.drl ?? generateDrl(spec, flow, fields, types, { drlPackage: engine.drlPackage, resultClass: engine.resultClass })
 
   // Status bar: client gate first, then the server's real compile verdict.
   let statusOk = clientCheck.valid

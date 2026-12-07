@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import type { RuleView } from '../api/ruleEngineApi'
 import type { FlowMeta, GroupMeta } from '../data/catalog'
 import { groupColor } from '../data/catalog'
+import { resultKeyOf } from '../lib/decisionSpec'
 import { IconBack, IconPlus, IconEdit, IconArrow, IconBuilder, IconFileCode, IconTrash } from './icons'
 
 /** Level 3 — one rule group: the rules inside it, with add / edit / delete / toggle. */
@@ -62,6 +63,7 @@ export default function GroupDetail({
                     <div className="fl-rule-name">{r.ruleName}</div>
                     <div className="fl-rule-meta">
                       {isBuilder ? 'Visual Builder' : 'Hand-written DRL'} · v{r.version}
+                      {resultKeyOf(r.sourceJson) && <> · returns <span className="mono">{resultKeyOf(r.sourceJson)}</span></>}
                     </div>
                   </div>
                   <span className={'badge ' + (isBuilder ? 'badge-builder' : 'badge-drl')}>

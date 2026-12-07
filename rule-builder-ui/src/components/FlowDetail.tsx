@@ -5,6 +5,7 @@ import type { FlowMeta, GroupMeta } from '../data/catalog'
 import { accentOf, groupColor } from '../data/catalog'
 import { IconFlows, IconBack, IconArrow, IconPlus, IconClose, IconLayers, IconTrash } from './icons'
 import ContextPanel from './ContextPanel'
+import { useEngine } from '../engine'
 
 /** Level 2 — one flow: context sources, field catalog, ordered rule groups, flow/group activate & delete. */
 export default function FlowDetail({
@@ -20,6 +21,7 @@ export default function FlowDetail({
   onToggleFlow: () => Promise<void>
   onDeleteFlow: () => Promise<void>
 }) {
+  const { callVar } = useEngine()
   const acc = accentOf(flow.flowCode)
   const inGroup = (g: GroupMeta) => rules.filter(r => r.groupId === g.id)
   const totalRules = rules.filter(r => flow.groups.some(g => g.id === r.groupId)).length
@@ -68,7 +70,7 @@ export default function FlowDetail({
           <div className="fl-hero-row">
             <div>
               <div className="fl-htitle">{flow.label}{!flow.active && <span className="fl-hfact" style={{ marginLeft: 8 }}>inactive</span>}</div>
-              <span className="fl-hfact" title={flow.requestClass ?? ''}><span className="faint">request</span> {flow.requestSimpleName} <span className="faint">· ruleEngine.execute(request)</span></span>
+              <span className="fl-hfact" title={flow.requestClass ?? ''}><span className="faint">request</span> {flow.requestSimpleName} <span className="faint">· {callVar}.execute(request)</span></span>
             </div>
             <div className="fl-stats">
               <div className="fl-stat"><div className="v">{totalRules}</div><div className="l">Rules</div></div>
