@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 /**
  * Loan flow - context key {@code emi}. Returned by {@code EmiLookupService.emi(BigDecimal, Integer)}, the POC's
  * example of a lookup method whose parameters are <b>only single values, no DTO</b> (rule-engine 4.2.0, value
- * mode: each RULE_FLOW_LOOKUP_PARAM row has a SOURCE_PROPERTY).
+ * mode: each META_RULE_FLOW_LOOKUP_PARAM row has a SOURCE_PROPERTY).
  *
  * <p>Rules read {@code emi.monthlyInstallment} (catalog field).</p>
  */

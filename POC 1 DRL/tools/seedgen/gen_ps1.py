@@ -9,7 +9,7 @@ def params_ps(params):
         items.append(f"@{{ paramType={ps(t)} }}" if s is None else f"@{{ paramType={ps(t)}; sourceProperty={ps(s)} }}")
     return "@(" + ", ".join(items) + ")"
 o=[f'''<#
-  Rule Engine POC (rule-engine 4.2.0) - run the test scenarios, and/or seed the rule set through the Admin API.
+  Rule Engine POC (rule-engine 5.0.0) - run the test scenarios, and/or seed the rule set through the Admin API.
   Windows PowerShell 5+. Same rule set as db/sentinel-oracle/05_seed_rules.sql (generated together).
 
   HOW TO RUN (from the POC folder, while the app is running on http://localhost:8080):
@@ -37,13 +37,13 @@ Write-Host "1/5 Flows + groups..." -ForegroundColor Cyan''']
 for code,req,label,groups in FLOWS:
     g=", ".join(f'"{x}"' for x in groups)
     o.append(f'PostJ "/admin/flows" @{{ flowCode="{code}"; requestClass="{req}"; label="{label}"; groups=@({g}) }} | Out-Null')
-o.append('\nWrite-Host "2/5 Lookups (RULE_FLOW_LOOKUP + RULE_FLOW_LOOKUP_PARAM)..." -ForegroundColor Cyan')
+o.append('\nWrite-Host "2/5 Lookups (META_RULE_FLOW_LOOKUP + META_RULE_FLOW_LOOKUP_PARAM)..." -ForegroundColor Cyan')
 o.append('# params: list order = PARAM_POSITION; sourceProperty set = value mode, left out = DTO mode; @() = no-argument method')
 for flow,svc,m,params,prov,t,c,new in LOOKUPS:
     if prov: continue
     if c: o.append(f'# {t}: {c}')
     o.append(f'PostJ "/admin/flows/{flow}/lookups" @{{ serviceClass={ps(svc)}; methodName={ps(m)}; targetName={ps(t)}; params={params_ps(params)} }} | Out-Null')
-o.append('\nWrite-Host "3/5 Provided values (RULE_FLOW_PROVIDED)..." -ForegroundColor Cyan')
+o.append('\nWrite-Host "3/5 Provided values (META_RULE_FLOW_PROVIDED)..." -ForegroundColor Cyan')
 for flow,svc,m,params,prov,t,c,new in LOOKUPS:
     if not prov: continue
     o.append(f'# {t}: {c}')
@@ -55,7 +55,7 @@ for flow,k,lab,ty,path,ops,vals,new in FIELDS:
 o.append('\nWrite-Host "5/5 Rules..." -ForegroundColor Cyan')
 o.append('function GroupId($flow,$code){ ((GetJ "/admin/flows/$flow/groups") | Where-Object { $_.groupCode -eq $code -and -not $_.shared }).id }')
 for flow,g,name,spec,new in RULES:
-    o.append(f'PostJ "/admin/groups/$(GroupId "{flow}" "{g}")/rules" @{{ ruleName={ps(name)}; sourceType="BUILDER"; createdBy="seed"; sourceJson={ps(js(spec))} }} | Out-Null')
+    o.append(f'PostJ "/admin/groups/$(GroupId "{flow}" "{g}")/rules" @{{ ruleName={ps(name)}; createdBy="seed"; sourceJson={ps(js(spec))} }} | Out-Null')
 o.append('Write-Host "Seed complete." -ForegroundColor Green\n}')
 o.append('''
 if($Test -or $TestOnly){
@@ -96,7 +96,7 @@ o.append('''  $color = if($script:fail -eq 0){"Green"}else{"Red"}
 open(OUT+'/seed.ps1','w',newline='\r\n').write("\n".join(o)+"\n")
 
 # test-requests.http
-o=['''### Rule-engine POC (rule-engine 4.2.0) - 3 flows, every context built by the library
+o=['''### Rule-engine POC (rule-engine 5.0.0) - 3 flows, every context built by the library
 ### Data: db/sentinel-oracle/ scripts (Oracle) or seed.ps1 (API). Base: http://localhost:8080
 ### The same scenarios run in one go, with PASS/FAIL:  powershell -ExecutionPolicy Bypass -File .\\seed.ps1 -TestOnly
 ''']
@@ -149,7 +149,7 @@ Content-Type: application/json
            {"paramType":"java.lang.String","sourceProperty":"channel"},
            {"paramType":"java.math.BigDecimal","sourceProperty":"amount"}]}
 
-### reload after editing RULE_* / RULE_FLOW_LOOKUP* rows directly in the DB
+### reload after editing META_RULE_* / DEFN_RULE_* / META_RULE_FLOW_LOOKUP* rows directly in the DB
 POST http://localhost:8080/admin/flows/reload
 ''')
 open(OUT+'/test-requests.http','w').write("\n".join(o))

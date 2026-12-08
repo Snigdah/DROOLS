@@ -47,18 +47,14 @@ import java.time.LocalDateTime;
  * @author K M Farhat Snigdah
  */
 @Entity
-@Table(name = "DECISION_DEFINITION",
-        uniqueConstraints = @UniqueConstraint(name = "UK_DEC_DEFINITION_NAME", columnNames = {"GROUP_ID", "RULE_NAME"}))
+@Table(name = "DEFN_DECISION_DEFINITION",
+        uniqueConstraints = @UniqueConstraint(name = "UK_DEFN_DEC_DEFINITION_NAME", columnNames = {"GROUP_ID", "RULE_NAME"}))
 public class DecisionDefinition extends ApprovalBaseEntity {
 
-    /** Rule was hand-written in DRL by a developer. {@code sourceJson} is null. */
-    public static final String SOURCE_DRL = "DRL";
-    /** Rule was authored in the Visual Rule Builder. {@code drlText} is generated from {@code sourceJson}. */
-    public static final String SOURCE_BUILDER = "BUILDER";
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "decision_definition_seq")
-    @SequenceGenerator(name = "decision_definition_seq", sequenceName = "DECISION_DEFINITION_SEQ", allocationSize = 1)
+    @SequenceGenerator(name = "decision_definition_seq", sequenceName = "DEFN_DECISION_DEFINITION_SEQ", allocationSize = 1)
     private Long id;
 
     /**
@@ -75,11 +71,7 @@ public class DecisionDefinition extends ApprovalBaseEntity {
     @Column(name = "RULE_NAME", nullable = false, length = 255)
     private String ruleName;
 
-    /** {@link #SOURCE_DRL} or {@link #SOURCE_BUILDER}. */
-    @Column(name = "SOURCE_TYPE", nullable = false, length = 20)
-    private String sourceType = SOURCE_DRL;
-
-    /** The builder's saved form (editable). Null for hand-written DRL rules. */
+    /** The builder's saved form (editable). */
     @Lob
     @Column(name = "SOURCE_JSON")
     private String sourceJson;
@@ -103,7 +95,7 @@ public class DecisionDefinition extends ApprovalBaseEntity {
 
     /** Who last saved the rule (optional). */
     /**
-     * 4.5.0: the DECISION_FLOW_RESULT row (id) this rule computes - set from the rule's {@code resultKey} on save.
+     * 4.5.0: the META_DECISION_FLOW_RESULT row (id) this rule computes - set from the rule's {@code resultKey} on save.
      * 4.5.2: not unique any more - a key may have several rules, but only ONE of them may be active (checked by the
      * library on save, on activation, on approval and at startup). Null for a rule without a key.
      */
@@ -138,14 +130,6 @@ public class DecisionDefinition extends ApprovalBaseEntity {
 
     public void setRuleName(String ruleName) {
         this.ruleName = ruleName;
-    }
-
-    public String getSourceType() {
-        return sourceType;
-    }
-
-    public void setSourceType(String sourceType) {
-        this.sourceType = sourceType;
     }
 
     public String getSourceJson() {

@@ -26,7 +26,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * 4.2.0 - lookup methods with zero, one or many parameters (RULE_FLOW_LOOKUP_PARAM): the exact method is found by
+ * 4.2.0 - lookup methods with zero, one or many parameters (META_RULE_FLOW_LOOKUP_PARAM): the exact method is found by
  * name + parameter types in position order, each argument is built from the request, and the row is checked.
  */
 class LookupParamRegistryTest {

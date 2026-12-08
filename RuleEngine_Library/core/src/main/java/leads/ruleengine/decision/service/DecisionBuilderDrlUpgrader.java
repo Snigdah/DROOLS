@@ -75,13 +75,6 @@ public class DecisionBuilderDrlUpgrader {
         List<DecisionDefinition> rules = new ArrayList<>(ruleRepository.findAll());
         rules.sort(Comparator.comparing(r -> !r.isActive()));
         for (DecisionDefinition rule : rules) {
-            if (!DecisionDefinition.SOURCE_BUILDER.equals(rule.getSourceType())) {
-                if (rule.isActive()) {
-                    log.warn("Rule {} ('{}') is hand-written DRL. DRL rules are not supported in 4.0.0 and never fire.",
-                            rule.getId(), rule.getRuleName());
-                }
-                continue;
-            }
             DecisionGroup group = rule.getGroup();
             DecisionFlow flow = group == null ? null : group.getFlow();
             if (flow == null || rule.getSourceJson() == null) {
@@ -103,7 +96,7 @@ public class DecisionBuilderDrlUpgrader {
                             flow.getFlowCode() + "." + group.getGroupCode());
                 } catch (RuleTypeException e) {
                     // 4.5.6: a stored rule that only breaks the new type rules keeps working - WARN, generate as before
-                    log.warn("Rule {} ('{}', {}.{}) breaks the 4.5.6 type rules and is kept as it is: {} "
+                    log.warn("Rule {} ('{}', {}.{}) breaks the type rules and is kept as it is: {} "
                                     + "Fix the rule in the builder - saving it again needs matching types.",
                             rule.getId(), rule.getRuleName(), flow.getFlowCode(), group.getGroupCode(), e.getMessage());
                     drl = drlGenerator.generate(spec, flow.getId(), flow.getFlowCode(),

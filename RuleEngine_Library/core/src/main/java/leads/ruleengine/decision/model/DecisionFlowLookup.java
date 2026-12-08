@@ -19,8 +19,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One lookup of a flow ({@code DECISION_FLOW_LOOKUP}): {@link #serviceClass} + {@link #methodName} + the ordered
- * {@link #params} (child table {@code DECISION_FLOW_LOOKUP_PARAM}, 4.2.0) name a method on a Spring bean of the
+ * One lookup of a flow ({@code META_DECISION_FLOW_LOOKUP}): {@link #serviceClass} + {@link #methodName} + the ordered
+ * {@link #params} (child table {@code META_DECISION_FLOW_LOOKUP_PARAM}, 4.2.0) name a method on a Spring bean of the
  * consuming service. The library builds every argument from the request (a DTO filled by matching property
  * names, or one request property's value - see {@link DecisionFlowLookupParam}), calls the method and stores the
  * result under {@link #targetName} in the context map.
@@ -29,7 +29,7 @@ import java.util.List;
  * column {@code PARAM_DTO}; the 4.2.0 migration moves it to one parameter row (position 1, DTO mode).</p>
  *
  * <p>Values the caller passes itself ({@code execute(request, provided)}) are declared in the separate table
- * {@code DECISION_FLOW_PROVIDED} ({@link DecisionFlowProvided}) - they have no method.</p>
+ * {@code META_DECISION_FLOW_PROVIDED} ({@link DecisionFlowProvided}) - they have no method.</p>
  *
  * <p>{@link #targetName} is mandatory and unique per flow, across BOTH tables (checked by the lookup registry;
  * the database enforces it per table): it is the key in the context map and the first segment of every
@@ -38,13 +38,13 @@ import java.util.List;
  * @author K M Farhat Snigdah
  */
 @Entity
-@Table(name = "DECISION_FLOW_LOOKUP",
-        uniqueConstraints = @UniqueConstraint(name = "UK_DEC_FLOW_LOOKUP_TARGET", columnNames = {"FLOW_ID", "TARGET_NAME"}))
+@Table(name = "META_DECISION_FLOW_LOOKUP",
+        uniqueConstraints = @UniqueConstraint(name = "UK_META_DEC_FLOW_LOOKUP_TARGET", columnNames = {"FLOW_ID", "TARGET_NAME"}))
 public class DecisionFlowLookup {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "decision_flow_lookup_seq")
-    @SequenceGenerator(name = "decision_flow_lookup_seq", sequenceName = "DECISION_FLOW_LOOKUP_SEQ", allocationSize = 1)
+    @SequenceGenerator(name = "decision_flow_lookup_seq", sequenceName = "META_DECISION_FLOW_LOOKUP_SEQ", allocationSize = 1)
     private Long id;
 
     /** Owning flow. A lookup always belongs to exactly one flow. EAGER - small table. */

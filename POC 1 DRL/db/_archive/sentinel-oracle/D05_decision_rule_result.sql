@@ -2,11 +2,11 @@
 --  Rule Engine POC - decision rules return values (rule-engine 4.5.0 / 4.5.2) - Oracle, SENTINEL schema
 -- =============================================================================
 --  One column for return-based decision rules:
---    DECISION_DEFINITION.RESULT_ID - the ONE result key a rule returns its value into.
---                                    FK -> DECISION_FLOW_RESULT, indexed (IX_DEC_DEFINITION_RESULT).
+--    DEFN_DECISION_DEFINITION.RESULT_ID - the ONE result key a rule returns its value into.
+--                                    FK -> META_DECISION_FLOW_RESULT, indexed (IX_DEFN_DEC_DEFINITION_RESULT).
 --  4.5.2: a key may have several rules (older versions, alternatives) but only ONE active rule - the library
 --  checks that on save, on activation, on approval and at startup. So there is no UNIQUE any more: this script
---  drops UK_DEC_DEFINITION_RESULT when a 4.5.0 / 4.5.1 run created it.
+--  drops UK_DEFN_DEC_DEFINITION_RESULT when a 4.5.0 / 4.5.1 run created it.
 --  A key no active rule gives a value to is null in the result (no default value).
 --
 --  Run from CMD (after D04):
@@ -48,32 +48,32 @@ DECLARE
         RETURN n = 0;
     END;
 BEGIN
-    SELECT COUNT(*) INTO v_count FROM user_tables WHERE table_name = 'DECISION_FLOW_RESULT';
+    SELECT COUNT(*) INTO v_count FROM user_tables WHERE table_name = 'META_DECISION_FLOW_RESULT';
     IF v_count = 0 THEN
-        RAISE_APPLICATION_ERROR(-20013, 'DECISION_FLOW_RESULT does not exist. Run D04_decision_flow_result.sql first.');
+        RAISE_APPLICATION_ERROR(-20013, 'META_DECISION_FLOW_RESULT does not exist. Run D04_decision_flow_result.sql first.');
     END IF;
 
-    run_if(no_column('DECISION_DEFINITION', 'RESULT_ID'),
-           'ALTER TABLE DECISION_DEFINITION ADD (RESULT_ID NUMBER(19))');
-    run_if(no_constraint('FK_DEC_DEFINITION_RESULT'),
-           'ALTER TABLE DECISION_DEFINITION ADD CONSTRAINT FK_DEC_DEFINITION_RESULT '
-           || 'FOREIGN KEY (RESULT_ID) REFERENCES DECISION_FLOW_RESULT (ID)');
+    run_if(no_column('DEFN_DECISION_DEFINITION', 'RESULT_ID'),
+           'ALTER TABLE DEFN_DECISION_DEFINITION ADD (RESULT_ID NUMBER(19))');
+    run_if(no_constraint('FK_DEFN_DEC_DEFINITION_RESULT'),
+           'ALTER TABLE DEFN_DECISION_DEFINITION ADD CONSTRAINT FK_DEFN_DEC_DEFINITION_RESULT '
+           || 'FOREIGN KEY (RESULT_ID) REFERENCES META_DECISION_FLOW_RESULT (ID)');
     -- 4.5.2: several rules per key (one active) - the old one-rule-per-key UNIQUE goes, with its index
-    run_if(NOT no_constraint('UK_DEC_DEFINITION_RESULT'),
-           'ALTER TABLE DECISION_DEFINITION DROP CONSTRAINT UK_DEC_DEFINITION_RESULT DROP INDEX');
-    run_if(no_index('UK_DEC_DEFINITION_RESULT') AND no_index('IX_DEC_DEFINITION_RESULT'),
-           'CREATE INDEX IX_DEC_DEFINITION_RESULT ON DECISION_DEFINITION (RESULT_ID)');
+    run_if(NOT no_constraint('UK_DEFN_DEC_DEFINITION_RESULT'),
+           'ALTER TABLE DEFN_DECISION_DEFINITION DROP CONSTRAINT UK_DEFN_DEC_DEFINITION_RESULT DROP INDEX');
+    run_if(no_index('UK_DEFN_DEC_DEFINITION_RESULT') AND no_index('IX_DEFN_DEC_DEFINITION_RESULT'),
+           'CREATE INDEX IX_DEFN_DEC_DEFINITION_RESULT ON DEFN_DECISION_DEFINITION (RESULT_ID)');
 END;
 /
 
 SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, DATA_LENGTH, NULLABLE
   FROM USER_TAB_COLUMNS
- WHERE TABLE_NAME = 'DECISION_DEFINITION' AND COLUMN_NAME = 'RESULT_ID';
+ WHERE TABLE_NAME = 'DEFN_DECISION_DEFINITION' AND COLUMN_NAME = 'RESULT_ID';
 
 SELECT CONSTRAINT_NAME, CONSTRAINT_TYPE, TABLE_NAME
   FROM USER_CONSTRAINTS
- WHERE CONSTRAINT_NAME IN ('FK_DEC_DEFINITION_RESULT', 'UK_DEC_DEFINITION_RESULT');   -- 4.5.2: only the FK
+ WHERE CONSTRAINT_NAME IN ('FK_DEFN_DEC_DEFINITION_RESULT', 'UK_DEFN_DEC_DEFINITION_RESULT');   -- 4.5.2: only the FK
 
 SELECT INDEX_NAME, UNIQUENESS
   FROM USER_INDEXES
- WHERE TABLE_NAME = 'DECISION_DEFINITION' AND INDEX_NAME IN ('IX_DEC_DEFINITION_RESULT', 'UK_DEC_DEFINITION_RESULT');
+ WHERE TABLE_NAME = 'DEFN_DECISION_DEFINITION' AND INDEX_NAME IN ('IX_DEFN_DEC_DEFINITION_RESULT', 'UK_DEFN_DEC_DEFINITION_RESULT');

@@ -10,7 +10,7 @@ import java.util.Map;
  * {@code result}.
  *
  * <p>{@code DecisionExecutionService} creates one per call with every result key of the flow
- * ({@code DECISION_FLOW_RESULT}) set to {@code null}; each generated rule sets the one key it computes with
+ * ({@code META_DECISION_FLOW_RESULT}) set to {@code null}; each generated rule sets the one key it computes with
  * {@link #set(String, Object)}; {@code execute(..)} returns {@link #values()}.</p>
  *
  * @author K M Farhat Snigdah

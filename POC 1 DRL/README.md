@@ -1,11 +1,11 @@
-# Drools Rule-Engine POC — `com.leads:rule-engine` 4.5.6 (3 rule-engine flows + 3 decision flows)
+# Drools Rule-Engine POC — `com.leads:rule-engine` 5.0.0 (3 rule-engine flows + 3 decision flows)
 
 Spring Boot 3.5.10 + Java 21. A business service that consumes the sibling `RuleEngine_Library`
-(**4.5.6**). It shows every way a 4.x service gets its rule context: **it doesn't build it** — the
+(**5.0.0**). It shows every way a service gets its rule context: **it doesn't build it** — the
 library builds it from the database:
 
-- `RULE_FLOW_LOOKUP` + `RULE_FLOW_LOOKUP_PARAM` — methods the library calls, with their parameters
-- `RULE_FLOW_PROVIDED` — values the service passes itself
+- `META_RULE_FLOW_LOOKUP` + `META_RULE_FLOW_LOOKUP_PARAM` — methods the library calls, with their parameters
+- `META_RULE_FLOW_PROVIDED` — values the service passes itself
 
 ```java
 RuleResult result = ruleEngine.execute(request);                                  // transfer, loan
@@ -16,23 +16,20 @@ No context class, no `buildContext()`, no `requiredData()`.
 
 ## Quick start (Windows CMD, Oracle `sentinel` profile — the default)
 
-Prerequisite: `JAVA_HOME` points to a JDK 21, Maven is on the `PATH`, rule-engine 4.5.6 is in Nexus.
+Prerequisite: `JAVA_HOME` points to a JDK 21, Maven is on the `PATH`, rule-engine 5.0.0 is in Nexus.
 
-**A) This database still has the 4.1 POC schema** — run once:
+**Table names.** Every library table starts with `META_` (seeded by the developer: flows, catalog, lookups,
+parameters, provided values, decision result keys) or `DEFN_` (made by rule admins: groups, rules), e.g.
+`META_RULE_FLOW`, `DEFN_RULE_GROUP`. Oracle 12.2 or later.
 
-```bat
-cd /d "D:\RULE_ENGINE_UPDATE\POC 1 DRL\db\sentinel-oracle"
-run_sql.bat 07_upgrade_to_4_2_0.sql
-run_sql.bat 08_seed_4_2_0_additions.sql
-```
-
-**B) A new / empty database** — run once instead of A:
+**Create the tables and load the data** — run once on the `sentinel` schema:
 
 ```bat
 cd /d "D:\RULE_ENGINE_UPDATE\POC 1 DRL\db\sentinel-oracle"
 run_sql.bat 01_create.sql
 run_sql.bat 02_seed.sql
 run_sql.bat 05_seed_rules.sql
+decision_reset.bat
 ```
 
 **Then start the app** (first CMD window, keep it open):
@@ -40,14 +37,6 @@ run_sql.bat 05_seed_rules.sql
 ```bat
 cd /d "D:\RULE_ENGINE_UPDATE\POC 1 DRL"
 mvn -U clean spring-boot:run
-```
-
-**C) Already set up, adding the 4.5.5 LIKE / NOT_LIKE example** (POC on rule-engine 4.5.5 or later) — run once:
-
-```bat
-cd /d "D:\RULE_ENGINE_UPDATE\POC 1 DRL\db\sentinel-oracle"
-run_sql.bat 09_seed_4_5_5_like.sql
-run_sql.bat D06_decision_like_4_5_5.sql
 ```
 
 **And run every scenario** (second CMD window, when the log says `Started DroolsTransactionPocApplication`):
@@ -79,7 +68,7 @@ then restart the app. Details of every script: `db/sentinel-oracle/README.md`.
 | LOAN_APPLICATION | `LoanRequest` | SECURITY → LOAN | `loan`, `customer`, `user`, `userBlock` (unused → skipped), `emi` |
 | ACCOUNT_CLOSURE | `AccountCloseRequest` | SECURITY → CLOSURE → COMPLIANCE | `account`, `user`, **`settlement` (provided)** |
 
-## Lookup methods (`com.example.droolspoc.lookup`) and their `RULE_FLOW_LOOKUP_PARAM` rows
+## Lookup methods (`com.example.droolspoc.lookup`) and their `META_RULE_FLOW_LOOKUP_PARAM` rows
 
 `DTO` = `SOURCE_PROPERTY` empty: the library creates the DTO and copies same-named request properties.
 `← x` = `SOURCE_PROPERTY x`: the library passes the request's `x` as it is.
@@ -100,7 +89,7 @@ then restart the app. Details of every script: `db/sentinel-oracle/README.md`.
 | **`user`** | `UserLookupService.user` *(overload)* | `String userId ← userId` | closure |
 
 `settlement` is not looked up: `ClosureRuleService` computes a `SettlementQuote` (`SettlementService`)
-and passes it. Its `RULE_FLOW_PROVIDED` row only declares the key and type — no method.
+and passes it. Its `META_RULE_FLOW_PROVIDED` row only declares the key and type — no method.
 
 ## Scenarios covered
 
@@ -117,16 +106,16 @@ and passes it. Its `RULE_FLOW_PROVIDED` row only declares the key and type — n
 | A failing lookup stops the request (fail fast, original exception → HTTP 422) | `user`, `customer` | T7, L4, C7 |
 | Field-to-field compare | `amount > userLimit.limit`, `amount > fxRates.usdCapPerTxn` | T3, T8 |
 | Same group code in two flows (COMPLIANCE) never cross-fires (`#flow` guard) | transfer, closure | T5, C4 |
-| **4.2** DTO + single values mixed in one method | `riskProfile` | T9 |
-| **4.2** Parameter name ≠ request property (`customerId ← userId`) | `riskProfile` | T9 |
-| **4.2** Single values only, no DTO | `emi` | L5 |
-| **4.2** A `null` request value passed to an `Integer` parameter | `emi` (`tenureMonths`) | L6 |
-| **4.2** No-argument method | `fxRates` | T8 |
-| **4.2** Overloaded method, chosen by `PARAM_TYPE` | `user(GetUser)` / `user(String)` | C6, C7 |
-| **4.5.5** `LIKE` = contains (case-sensitive, no wildcards) | "Block gift transfer": `transaction.remarks LIKE "gift"` | T10, T11 |
-| **4.5.5** `NOT_LIKE` = does not contain; null remarks fire neither | "Agent transfer needs an invoice number": `channel == AGENT AND remarks NOT_LIKE "INV-"` | T12, T13 (T6, T9: no remarks) |
+| DTO + single values mixed in one method | `riskProfile` | T9 |
+| Parameter name ≠ request property (`customerId ← userId`) | `riskProfile` | T9 |
+| Single values only, no DTO | `emi` | L5 |
+| A `null` request value passed to an `Integer` parameter | `emi` (`tenureMonths`) | L6 |
+| No-argument method | `fxRates` | T8 |
+| Overloaded method, chosen by `PARAM_TYPE` | `user(GetUser)` / `user(String)` | C6, C7 |
+| `LIKE` = contains (case-sensitive, no wildcards) | "Block gift transfer": `transaction.remarks LIKE "gift"` | T10, T11 |
+| `NOT_LIKE` = does not contain; null remarks fire neither | "Agent transfer needs an invoice number": `channel == AGENT AND remarks NOT_LIKE "INV-"` | T12, T13 (T6, T9: no remarks) |
 
-21 builder rules (`db/sentinel-oracle/05_seed_rules.sql`; the two 4.5.5 LIKE rules also in `09_seed_4_5_5_like.sql`).
+21 builder rules (`db/sentinel-oracle/05_seed_rules.sql`).
 
 ## Test personas
 
@@ -157,15 +146,13 @@ load `db/business-data.sql` with psql, then seed and test through the Admin API:
 powershell -ExecutionPolicy Bypass -File .\seed.ps1 -Test
 ```
 
-`db/cleanup.sql` empties the library tables to seed again.
-
 ## How the pieces fit
 
 ```
 Controller -> XRuleService -> ruleEngine.execute(request[, provided])
                                   |  library: request class -> flow
                                   |  runs the lookups the active rules read, in parallel
-                                  |  (arguments built from RULE_FLOW_LOOKUP_PARAM)
+                                  |  (arguments built from META_RULE_FLOW_LOOKUP_PARAM)
                                   |  fires the flow's groups in order
                                   v
                               RuleResult (valid, permissionDenied, message) -> response DTO
@@ -180,14 +167,14 @@ unknown key stops startup with a list of the problems.
 `mvn test` — `TransactionRuleServiceTest` (services with a mocked engine), `TransactionControllerTest`
 (`@WebMvcTest`). Rule behaviour itself: `seed.ps1 -TestOnly` against the running app.
 
-## Decision engine flows (rule-engine 4.5.6, `decisionEngine.execute()`, return-based rules)
+## Decision engine flows (`decisionEngine.execute()`, return-based rules)
 
-Three more flows run on the second engine of the library (`DECISION_*` tables, admin API `/admin/decision/...`).
+Three more flows run on the second engine of the library (`META_DECISION_* / DEFN_DECISION_*` tables, admin API `/admin/decision/...`).
 Code: `com.example.droolspoc.decision` (dto, model, lookup, service, controller). Enabled in `application.yml`
 with `decision-engine.enabled: true`; maker-checker for decisions is on in the sentinel profile like the rule
 engine's (`DECISION_ENGINE_APPROVAL=false` switches it off) (function id 101027, checker path `/decision-engine`).
 
-**4.5.0:** a decision rule computes the value of ONE result key of its flow (`DECISION_FLOW_RESULT`) with
+A decision rule computes the value of ONE result key of its flow (`META_DECISION_FLOW_RESULT`) with
 if / else-if / else branches or a direct calculation; there is no block/allow. Each endpoint returns the flow's
 result map, e.g. `{"approved":true,"cardTier":"PLATINUM","approvedLimit":500000,...}`; a key no rule gave a value
 to is `null`.
@@ -195,12 +182,12 @@ to is `null`.
 | Endpoint (POST) | Flow | Result keys (rule that computes each) | Engine features shown |
 |---|---|---|---|
 | `/api/decisions/card-issuance` | CARD_ISSUANCE | `cardTier` STRING (if CREDIT then FIELD `cardOffer.tier` else "CLASSIC") · `approvedLimit` NUMBER (if/else-if/else, FIELD values) · `annualFee` NUMBER (3 branches + otherwise) · `approved` BOOLEAN (CONDITION value, nested AND/OR) · `scoreGap` INTEGER (`score - 650`, no otherwise -> null for debit) · `rejectReason` STRING (else-if chain, no otherwise) | null-returning lookup (credit score), two-value lookup `offer(cardType, monthlyIncome)`, field-to-field compare |
-| `/api/decisions/cash-withdrawal` | CASH_WITHDRAWAL | `approved` BOOLEAN (blocked -> false, otherwise CONDITION) · `reason` STRING (6 branches) · `maxAmount` NUMBER · `remainingWithdrawals` INTEGER (`5 - countToday`) · `fee` NUMBER (`amount * 0.005` for AGENT) · `balanceAfter` NUMBER (`balance - amount`) · `terminalType` STRING (4.5.5: `terminalId LIKE "ATM"` -> "ATM machine", `LIKE "AGENT"` -> "Agent point", else "Branch counter") | provided value `vault`, lookup returning null (`userBlock`), unused lookup skipped (`customer`) |
+| `/api/decisions/cash-withdrawal` | CASH_WITHDRAWAL | `approved` BOOLEAN (blocked -> false, otherwise CONDITION) · `reason` STRING (6 branches) · `maxAmount` NUMBER · `remainingWithdrawals` INTEGER (`5 - countToday`) · `fee` NUMBER (`amount * 0.005` for AGENT) · `balanceAfter` NUMBER (`balance - amount`) · `terminalType` STRING (`terminalId LIKE "ATM"` -> "ATM machine", `LIKE "AGENT"` -> "Agent point", else "Branch counter") | provided value `vault`, lookup returning null (`userBlock`), unused lookup skipped (`customer`) |
 | `/api/decisions/deposit-opening` | DEPOSIT_OPENING | `approved` BOOLEAN · `reason` STRING (7 branches) · `interestRate` DOUBLE (`rate - 0.5` / `rate + 0.25` / rate) · `maturityAmount` NUMBER (`amount + amount * rate * tenure / 1200`, nested OP) · `productCode` STRING · `tenureDays` LONG (`tenure * 30`) | overloads in value mode, DTO + value, no-argument lookup, null-safe path `holder.riskBand!.level` |
 
 19 rules, 19 result keys - every key has exactly one rule, every data type is used.
 
-Each decision service reads the result map into a typed object with the library's `DecisionResults` (4.5.3)
+Each decision service reads the result map into a typed object with the library's `DecisionResults`
 (`CardDecisionResult`, `CashWithdrawalDecisionResult`, `DepositDecisionResult` in `decision/dto`) and still returns
 the map itself:
 
@@ -209,8 +196,8 @@ Map<String, Object> out = decisionEngine.execute(request);
 CardDecisionResult result = DecisionResults.fill(out, new CardDecisionResult());   // or DecisionResults.to(out, CardDecisionResult.class)
 ```
 
-**4.5.1:** a STRING key also takes a number (a calculation, a numeric field) - written as plain text.
-**4.5.2:** a key may have several rules, but only ONE active (e.g. "Annual fee" and a switched-off "Annual fee v2");
+A STRING key also takes a number (a calculation, a numeric field) - written as plain text.
+A key may have several rules, but only ONE active (e.g. "Annual fee" and a switched-off "Annual fee v2");
 saving a second active rule or switching it on while the other is on gives 409, also on the final approval.
 
 ### One-command setup (Windows CMD, Oracle)
@@ -220,29 +207,22 @@ cd /d "D:\RULE_ENGINE_UPDATE\POC 1 DRL\db\sentinel-oracle" && decision_reset.bat
 ```
 
 `decision_reset.bat` drops every decision object (`D99`) and runs `decision_setup.bat`, which runs
-`D01_decision_create.sql` (tables + sequences), `D02_decision_business_data.sql` (accounts ACC-910/911/912,
+`D01_decision_create.sql` (8 tables + sequences), `D02_decision_business_data.sql` (accounts ACC-910/911/912,
 selector row 101027), `D03_decision_seed_rules.sql` (3 flows, 10 groups, 17 lookups, 1 provided, 26 fields,
-19 return-based rules), `D04_decision_flow_result.sql` (`DECISION_FLOW_RESULT` + 19 result keys) and
-`D05_decision_rule_result.sql` (`DECISION_DEFINITION.RESULT_ID` + FK + index; 4.5.2 drops the old unique),
-stopping at the first failure. **Upgrading a 4.5.0 / 4.5.1 schema to 4.5.2:** only
-`run_sql.bat D05_decision_rule_result.sql` (safe to re-run).
-On an empty schema `decision_setup.bat` alone is enough. Use the reset when upgrading from the 4.4.x seed: the old
-block/allow rules stop a 4.5.0 startup, and the old result keys differ.
+19 return-based rules) and `D04_decision_flow_result.sql` (19 result keys), stopping at the first failure.
+On an empty schema `decision_setup.bat` alone is enough.
 Only rules: `run_sql.bat D90_decision_clear_rules.sql`, then D03 and D04. `RESULT_ID` is filled by the library
 from each rule's `resultKey` at startup.
 
 ### Run and test
 
-1. Library: rule-engine 4.5.6 installed/deployed (`mvn clean install` in `RuleEngine_Library`).
+1. Library: rule-engine 5.0.0 installed/deployed (`mvn clean install` in `RuleEngine_Library`).
 2. POC: `mvn -U clean spring-boot:run`.
 3. `powershell -ExecutionPolicy Bypass -File .\decision-test.ps1` - prints each flow's lookups / provided /
    required data and result keys (with the rule that computes each), then runs 27 scenarios (D1-D8 card,
    W1-W10 withdrawal, F1-F9 deposit) comparing the whole result map; expect 27 passed.
    Single requests: `decision-requests.http`.
 
-**4.5.5 LIKE on an existing decision seed:** `run_sql.bat D06_decision_like_4_5_5.sql` adds the `withdrawal.terminalId`
-field, the `terminalType` result key and the "Terminal type" rule (safe to re-run; `decision_reset.bat` already includes them).
-
-Seed SQL (D03, D04, D06), test script and .http file are generated by `tools/seedgen/gen_decision.py` from
-`decision_data.py`, which simulates every scenario with the 4.5.0 semantics and checks hand-computed values
+Seed SQL (D03, D04), test script and .http file are generated by `tools/seedgen/gen_decision.py` from
+`decision_data.py`, which simulates every scenario with the engine's semantics and checks hand-computed values
 before writing. The decision seed is Oracle-only.

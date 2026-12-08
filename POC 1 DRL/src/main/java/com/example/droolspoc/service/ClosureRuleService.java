@@ -19,13 +19,13 @@ import java.util.Map;
  * <pre>
  *   ruleEngine.execute(request, Map.of("settlement", quote));
  * </pre>
- * <p>The key must be declared in RULE_FLOW_PROVIDED (TARGET_NAME settlement, PROVIDED_TYPE SettlementQuote).
+ * <p>The key must be declared in META_RULE_FLOW_PROVIDED (TARGET_NAME settlement, PROVIDED_TYPE SettlementQuote).
  * Passing an undeclared key, a key that is a lookup, or another type fails with IllegalArgumentException.</p>
  */
 @Service
 public class ClosureRuleService {
 
-    /** TARGET_NAME of the closure flow's RULE_FLOW_PROVIDED row. */
+    /** TARGET_NAME of the closure flow's META_RULE_FLOW_PROVIDED row. */
     static final String SETTLEMENT_KEY = "settlement";
 
     private final RuleExecutionService ruleEngine;

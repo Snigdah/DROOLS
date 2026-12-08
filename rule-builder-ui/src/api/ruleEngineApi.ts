@@ -1,8 +1,8 @@
-// Thin typed API client for the rule-engine backend (com.leads:rule-engine 4.5.0).
-// Two engines, same admin endpoints: createAdminApi('/admin') = rule engine (RULE_* tables),
-// createAdminApi('/admin/decision') = decision engine (DECISION_* tables).
-// The library builds each flow's rule context itself from RULE_FLOW_LOOKUP (methods it calls)
-// and RULE_FLOW_PROVIDED (values the business service passes in execute(request, Map)).
+// Thin typed API client for the rule-engine backend (com.leads:rule-engine 5.0.0).
+// Two engines, same admin endpoints: createAdminApi('/admin') = rule engine (META_RULE_* / DEFN_RULE_* tables),
+// createAdminApi('/admin/decision') = decision engine (META_DECISION_* / DEFN_DECISION_* tables).
+// The library builds each flow's rule context itself from META_RULE_FLOW_LOOKUP (methods it calls)
+// and META_RULE_FLOW_PROVIDED (values the business service passes in execute(request, Map)).
 // Dev calls go through the Vite proxy (vite.config.ts) to http://localhost:8080,
 // so relative paths work with no CORS setup.
 
@@ -47,11 +47,11 @@ export interface BuilderRuleSpec {
   otherwise?: Outcome
 }
 
-// ---- decision rules (rule-engine 4.5.0, /admin/decision): return-based --------------------------------
-// A decision rule computes the value of ONE result key of its flow (DECISION_FLOW_RESULT). The value comes from
+// ---- decision rules (/admin/decision): return-based --------------------------------
+// A decision rule computes the value of ONE result key of its flow (META_DECISION_FLOW_RESULT). The value comes from
 // an if / else-if / else chain: the first branch whose `when` holds gives it; otherwise `otherwise`; else null.
 
-/** DECISION_FLOW_RESULT.DATA_TYPE */
+/** META_DECISION_FLOW_RESULT.DATA_TYPE */
 export type ResultDataType = 'NUMBER' | 'INTEGER' | 'LONG' | 'DOUBLE' | 'STRING' | 'BOOLEAN'
 
 /** A fixed number, text, true/false - or null. */
@@ -67,7 +67,7 @@ export type ValueNode = LiteralValue | FieldValue | OperationValue | ConditionVa
 
 export interface DecisionBranch { when: ConditionNode; value: ValueNode }
 
-/** SOURCE_JSON of a decision rule (leads.ruleengine.decision.dto.BuilderRuleSpec, 4.5.0). */
+/** SOURCE_JSON of a decision rule (leads.ruleengine.decision.dto.BuilderRuleSpec). */
 export interface DecisionRuleSpec {
   ruleName?: string
   flow: string
@@ -86,7 +86,7 @@ export interface ResultView {
   javaType: string | null
   ruleId: number | null      // the ACTIVE rule of this key; null = no active rule (free for a new rule)
   ruleName: string | null
-  inactiveRules?: { id: number; name: string }[]   // 4.5.2: switched-off rules of this key (any number)
+  inactiveRules?: { id: number; name: string }[]   // switched-off rules of this key (any number)
 }
 
 /** What a decision flow returns: every result key of the flow, null when no value was computed. */
@@ -108,7 +108,6 @@ export interface FlowView {
   id: number
   flowCode: string
   requestClass: string | null   // routing key: execute(request) looks up request.getClass().getName()
-  factType: string | null       // not read since 4.0 (kept nullable for old rows)
   label: string | null
   active: boolean
   groups: GroupView[]  // shared groups first, then the flow's own, in order
@@ -121,20 +120,17 @@ export interface RuleView {
   groupCode: string
   flowCode: string | null   // null for a rule in the shared COMMON group
   ruleName: string
-  sourceType: 'BUILDER' | 'DRL'
   active: boolean
   version: number
-  sourceJson: string | null
-  drlText: string
-  resultId?: number | null  // decision engine 4.5.0: the DECISION_FLOW_RESULT row the rule computes
+  sourceJson: string
+  drlText: string           // generated from sourceJson by the library
+  resultId?: number | null  // decision engine: the META_DECISION_FLOW_RESULT row the rule computes
 }
 
 /** POST /admin/groups/{groupId}/rules  ·  PUT /admin/rules/{id} */
 export interface RuleDefinitionRequest {
   ruleName: string
-  sourceType: 'BUILDER' | 'DRL'
-  sourceJson?: string
-  drl?: string
+  sourceJson: string
   createdBy?: string
 }
 
@@ -168,7 +164,7 @@ export interface FieldRequest {
 }
 
 /**
- * One parameter of a lookup method (RULE_FLOW_LOOKUP_PARAM, rule-engine 4.2).
+ * One parameter of a lookup method (META_RULE_FLOW_LOOKUP_PARAM).
  *   mode DTO   - sourceProperty null: the engine creates paramType and copies same-named request properties
  *   mode VALUE - sourceProperty set:  the engine passes that request property as it is
  */
@@ -180,7 +176,7 @@ export interface LookupParamView {
   readProperties: string[]        // request properties this argument reads (empty when unresolved)
 }
 
-/** GET /admin/flows/{flowCode}/lookups item (RULE_FLOW_LOOKUP + its parameters + what the registry resolved). */
+/** GET /admin/flows/{flowCode}/lookups item (META_RULE_FLOW_LOOKUP + its parameters + what the registry resolved). */
 export interface LookupView {
   id: number
   flowCode: string
@@ -207,7 +203,7 @@ export interface LookupRequest {
   params: LookupParamRequest[]    // method parameters in order; [] = no-argument method
 }
 
-/** GET /admin/flows/{flowCode}/provided item (RULE_FLOW_PROVIDED). */
+/** GET /admin/flows/{flowCode}/provided item (META_RULE_FLOW_PROVIDED). */
 export interface ProvidedView {
   id: number
   flowCode: string
@@ -329,8 +325,8 @@ const enc = encodeURIComponent
 
 /**
  * Admin API of one engine. Both engines of the library expose the same endpoints:
- *   rule engine     -> /admin/...           (RULE_* tables)
- *   decision engine -> /admin/decision/...  (DECISION_* tables; return-based rules since 4.5.0)
+ *   rule engine     -> /admin/...           (META_RULE_* / DEFN_RULE_* tables)
+ *   decision engine -> /admin/decision/...  (META_DECISION_* / DEFN_DECISION_* tables; return-based rules)
  */
 export function createAdminApi(admin: string) {
   return {
@@ -349,7 +345,7 @@ export function createAdminApi(admin: string) {
     requiredData: (flowCode: string) =>
       fetch(`${admin}/flows/${enc(flowCode)}/required-data`).then(r => handle<RequiredDataView>(r)),
 
-    // --- context sources: RULE_FLOW_LOOKUP / RULE_FLOW_PROVIDED ---
+    // --- context sources: META_RULE_FLOW_LOOKUP / META_RULE_FLOW_PROVIDED ---
     lookups: (flowCode: string) =>
       fetch(`${admin}/flows/${enc(flowCode)}/lookups`).then(r => handle<LookupView[]>(r)),
     addLookup: (flowCode: string, body: LookupRequest) =>
@@ -397,10 +393,10 @@ export function createAdminApi(admin: string) {
         .then(r => handle<RuleView | ApprovalSubmission>(r)),
     deleteRule: (id: number) =>
       fetch(`${admin}/rules/${id}`, { method: 'DELETE' }).then(r => handle<void | ApprovalSubmission>(r)),
-    /** Decision engine only (4.5.0): the flow's result keys, each with the rule that computes it. */
+    /** Decision engine only: the flow's result keys, each with the rule that computes it. */
     results: (flowCode: string) =>
       fetch(`${admin}/flows/${enc(flowCode)}/results`).then(r => handle<ResultView[]>(r)),
-    /** Decision engine only (4.5.0): generate + compile-check a return-based rule without saving it. */
+    /** Decision engine only: generate + compile-check a return-based rule without saving it. */
     previewDecisionRule: (spec: DecisionRuleSpec) =>
       fetch(`${admin}/rules/preview`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(spec) })
         .then(r => handle<RulePreviewResponse>(r)),
@@ -440,7 +436,7 @@ export const api = {
     fetch('/api/account-closures/validate', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) })
       .then(r => handle<ValidateResult>(r)),
 
-  // --- decision engine business flows (decisionEngine.execute returns Map<String, Object> since 4.5.0) ---
+  // --- decision engine business flows (decisionEngine.execute returns Map<String, Object>) ---
   testCardIssuance: (body: CardIssuanceTest) =>
     fetch('/api/decisions/card-issuance', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) })
       .then(r => handle<DecisionMap>(r)),

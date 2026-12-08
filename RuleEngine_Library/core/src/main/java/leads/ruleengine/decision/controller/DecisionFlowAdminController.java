@@ -65,7 +65,7 @@ public class DecisionFlowAdminController {
     }
 
     /**
-     * The result keys the flow declares in {@code DECISION_FLOW_RESULT}: key, data type, Java type and (4.5.0)
+     * The result keys the flow declares in {@code META_DECISION_FLOW_RESULT}: key, data type, Java type and (4.5.0)
      * the rule that computes it ({@code ruleId} null = free; the Rule Builder offers only free keys for a new
      * rule). Read-only - the rows are seeded by the developer.
      */

@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
-// The two engines of com.leads:rule-engine 4.5.0, side by side in one UI.
-//   Rule Engine     - ruleEngine.execute(...)      admin API /admin/...          tables RULE_*      UI routes /rules, /flows, /test
-//   Decision Engine - decisionEngine.execute(...)  admin API /admin/decision/... tables DECISION_*  UI routes /decision/rules, ...
+// The two engines of com.leads:rule-engine 5.0.0, side by side in one UI.
+//   Rule Engine     - ruleEngine.execute(...)      admin API /admin/...          tables META_RULE_* / DEFN_RULE_*      UI routes /rules, /flows, /test
+//   Decision Engine - decisionEngine.execute(...)  admin API /admin/decision/... tables META_DECISION_* / DEFN_DECISION_*  UI routes /decision/rules, ...
 // Every screen (rules, builder, flows, groups, context sources) is shared; it reads the engine from this context,
 // so the same screen talks to the right admin API and shows the right table / class names.
 // -----------------------------------------------------------------------------
@@ -17,9 +17,9 @@ export interface EngineConfig {
   name: string            // shown in the sidebar and the top bar
   routeBase: string       // '' or '/decision' - prefix of every UI route of this engine
   adminBase: string       // admin API prefix (vite proxies /admin to the backend)
-  tablePrefix: string     // RULE / DECISION  -> RULE_FLOW_LOOKUP, DECISION_FLOW_LOOKUP, ...
+  tablePrefix: string     // RULE / DECISION  -> (5.0.0) META_RULE_FLOW_LOOKUP / DEFN_RULE_GROUP, META_DECISION_FLOW_LOOKUP, ...
   callVar: string         // ruleEngine / decisionEngine
-  resultType: string      // RuleResult / Map<String, Object> (decision engine, 4.5.0)
+  resultType: string      // RuleResult / Map<String, Object> (decision engine)
   resultClass: string     // the DRL global's class
   drlPackage: string      // package of the generated DRL
   backendHint: string     // what must be running for this engine
@@ -37,7 +37,7 @@ export const ENGINES: Record<EngineKind, EngineConfig> = {
     resultType: 'RuleResult',
     resultClass: 'leads.ruleengine.core.context.RuleResult',
     drlPackage: 'leads.ruleengine.generated',
-    backendHint: 'Start the POC 1 DRL backend (rule-engine 4.5.2, rule-engine.enabled: true), then retry.',
+    backendHint: 'Start the POC 1 DRL backend (rule-engine.enabled: true), then retry.',
     api: ruleAdminApi,
   },
   decision: {
@@ -50,7 +50,7 @@ export const ENGINES: Record<EngineKind, EngineConfig> = {
     resultType: 'Map<String, Object>',
     resultClass: 'leads.ruleengine.decision.context.DecisionOutput',
     drlPackage: 'leads.ruleengine.decision.generated',
-    backendHint: 'Start the POC 1 DRL backend (rule-engine 4.5.2) with decision-engine.enabled: true and the DECISION_* '
+    backendHint: 'Start the POC 1 DRL backend (rule-engine 5.0.0) with decision-engine.enabled: true and the META_DECISION_* / DEFN_DECISION_* '
       + 'tables (db/sentinel-oracle/decision_setup.bat, D01-D05), then retry.',
     api: decisionAdminApi,
   },

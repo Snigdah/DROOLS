@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.Optional;
 
 /**
- * Access to the flow master ({@code RULE_FLOW}) - also the router, since {@code requestClass}
+ * Access to the flow master ({@code META_RULE_FLOW}) - also the router, since {@code requestClass}
  * lives here.
  *
  * @author K M Farhat Snigdah

@@ -2,7 +2,7 @@
 rem ============================================================================
 rem  Decision engine - drop everything the decision setup created, then set it up again:
 rem      cd /d "D:\RULE_ENGINE_UPDATE\POC 1 DRL\db\sentinel-oracle" && decision_reset.bat
-rem  WARNING: deletes every DECISION_* row (also rules authored in the UI). RULE_* is not touched.
+rem  WARNING: deletes every META_DECISION_* / DEFN_DECISION_* row (also rules authored in the UI). META_RULE_* / DEFN_RULE_* is not touched.
 rem ============================================================================
 setlocal
 cd /d "%~dp0"

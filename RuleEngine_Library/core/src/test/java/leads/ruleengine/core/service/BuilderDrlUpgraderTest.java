@@ -72,7 +72,6 @@ class BuilderDrlUpgraderTest {
         r.setId(id);
         r.setGroup(group);
         r.setRuleName("Old rule " + id);
-        r.setSourceType(RuleDefinition.SOURCE_BUILDER);
         r.setActive(true);
         r.setDrlText("// old");
         r.setSourceJson("{\"ruleName\":\"Old rule " + id + "\",\"flow\":\"TRANSFER_TRANSACTION\",\"agendaGroup\":\"TRANSFER\","

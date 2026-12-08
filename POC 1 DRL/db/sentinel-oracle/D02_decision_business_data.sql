@@ -28,7 +28,7 @@ USING (SELECT 'ACC-912' AS ACCOUNT_NO, 500000 AS BALANCE, 'DORMANT' AS STATUS FR
  WHEN NOT MATCHED THEN INSERT (ID, ACCOUNT_NO, BALANCE, STATUS) VALUES (RE_ACCOUNT_SEQ.NEXTVAL, s.ACCOUNT_NO, s.BALANCE, s.STATUS);
 
 -- approval behaviour for function 101027 (decision engine), same as 101022 for the rule engine:
---   EXECUTE_STATUS = 1            -> final approval applies the change to the DECISION_* tables
+--   EXECUTE_STATUS = 1            -> final approval applies the change to the DEFN_DECISION_* tables
 --   IS_ASYNC_POST_APP_PROCESS = 0 -> no inbox messages
 MERGE INTO META_FUNCTION_SELECTOR_MAP m
 USING (SELECT 101027 AS FUNCTION_ID FROM DUAL) s

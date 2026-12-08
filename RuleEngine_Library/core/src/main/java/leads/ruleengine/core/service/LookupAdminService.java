@@ -30,8 +30,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Manages a flow's context sources at runtime: RULE_FLOW_LOOKUP (methods the library calls) and
- * RULE_FLOW_PROVIDED (values the caller passes). The primary path for these rows is the service's seed script;
+ * Manages a flow's context sources at runtime: META_RULE_FLOW_LOOKUP (methods the library calls) and
+ * META_RULE_FLOW_PROVIDED (values the caller passes). The primary path for these rows is the service's seed script;
  * this API exists for development and corrections.
  *
  * <ul>
@@ -69,7 +69,7 @@ public class LookupAdminService {
         this.requiredDataResolver = requiredDataResolver;
     }
 
-    // ---- RULE_FLOW_LOOKUP ------------------------------------------------------------------
+    // ---- META_RULE_FLOW_LOOKUP ------------------------------------------------------------------
 
     public List<LookupView> listLookups(String flowCode) {
         RuleFlow flow = requireFlow(flowCode);
@@ -113,7 +113,7 @@ public class LookupAdminService {
         log.info("Lookup row {} ('{}') deleted from flow {}.", id, row.getTargetName(), row.getFlow().getFlowCode());
     }
 
-    // ---- RULE_FLOW_PROVIDED ----------------------------------------------------------------
+    // ---- META_RULE_FLOW_PROVIDED ----------------------------------------------------------------
 
     public List<ProvidedView> listProvided(String flowCode) {
         RuleFlow flow = requireFlow(flowCode);

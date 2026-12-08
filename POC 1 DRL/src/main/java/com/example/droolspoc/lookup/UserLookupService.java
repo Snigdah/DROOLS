@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * User lookups, shared by all three flows (one RULE_FLOW_LOOKUP row per flow that uses them).
+ * User lookups, shared by all three flows (one META_RULE_FLOW_LOOKUP row per flow that uses them).
  *
  * <p>Scenarios covered:</p>
  * <ul>
@@ -19,7 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
  *       {@code userBlock(GetUser)}. METHOD_NAME says which method a row calls; TARGET_NAME ({@code user} /
  *       {@code userBlock}) keeps the two results apart in the context map.</li>
  *   <li><b>Overloads</b> (rule-engine 4.2.0): {@code user(GetUser)} and {@code user(String)} have the same name.
- *       The library picks the method by the parameter types of the row's RULE_FLOW_LOOKUP_PARAM rows: TRANSFER and
+ *       The library picks the method by the parameter types of the row's META_RULE_FLOW_LOOKUP_PARAM rows: TRANSFER and
  *       LOAN register {@code user(GetUser)} (DTO mode), ACCOUNT_CLOSURE registers {@code user(String)} with
  *       SOURCE_PROPERTY {@code userId} (value mode).</li>
  * </ul>
@@ -54,7 +54,7 @@ public class UserLookupService {
     /**
      * Context key {@code user} (ACCOUNT_CLOSURE): the same lookup, called with a single value.
      *
-     * @param userId value mode - the request's {@code userId} (RULE_FLOW_LOOKUP_PARAM.SOURCE_PROPERTY = userId)
+     * @param userId value mode - the request's {@code userId} (META_RULE_FLOW_LOOKUP_PARAM.SOURCE_PROPERTY = userId)
      */
     @Transactional(readOnly = true)
     public User user(String userId) {

@@ -47,18 +47,14 @@ import java.time.LocalDateTime;
  * @author K M Farhat Snigdah
  */
 @Entity
-@Table(name = "RULE_DEFINITION",
-        uniqueConstraints = @UniqueConstraint(name = "UK_RULE_DEFINITION_NAME", columnNames = {"GROUP_ID", "RULE_NAME"}))
+@Table(name = "DEFN_RULE_DEFINITION",
+        uniqueConstraints = @UniqueConstraint(name = "UK_DEFN_RULE_DEFINITION_NAME", columnNames = {"GROUP_ID", "RULE_NAME"}))
 public class RuleDefinition extends ApprovalBaseEntity {
 
-    /** Rule was hand-written in DRL by a developer. {@code sourceJson} is null. */
-    public static final String SOURCE_DRL = "DRL";
-    /** Rule was authored in the Visual Rule Builder. {@code drlText} is generated from {@code sourceJson}. */
-    public static final String SOURCE_BUILDER = "BUILDER";
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "rule_definition_seq")
-    @SequenceGenerator(name = "rule_definition_seq", sequenceName = "RULE_DEFINITION_SEQ", allocationSize = 1)
+    @SequenceGenerator(name = "rule_definition_seq", sequenceName = "DEFN_RULE_DEFINITION_SEQ", allocationSize = 1)
     private Long id;
 
     /**
@@ -75,11 +71,7 @@ public class RuleDefinition extends ApprovalBaseEntity {
     @Column(name = "RULE_NAME", nullable = false, length = 255)
     private String ruleName;
 
-    /** {@link #SOURCE_DRL} or {@link #SOURCE_BUILDER}. */
-    @Column(name = "SOURCE_TYPE", nullable = false, length = 20)
-    private String sourceType = SOURCE_DRL;
-
-    /** The builder's saved form (editable). Null for hand-written DRL rules. */
+    /** The builder's saved form (editable). */
     @Lob
     @Column(name = "SOURCE_JSON")
     private String sourceJson;
@@ -130,14 +122,6 @@ public class RuleDefinition extends ApprovalBaseEntity {
 
     public void setRuleName(String ruleName) {
         this.ruleName = ruleName;
-    }
-
-    public String getSourceType() {
-        return sourceType;
-    }
-
-    public void setSourceType(String sourceType) {
-        this.sourceType = sourceType;
     }
 
     public String getSourceJson() {

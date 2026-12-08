@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
 /**
- * Access to the lookups of flows ({@code RULE_FLOW_LOOKUP}).
+ * Access to the lookups of flows ({@code META_RULE_FLOW_LOOKUP}).
  *
  * @author K M Farhat Snigdah
  */

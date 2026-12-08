@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Access to the result keys of flows ({@code DECISION_FLOW_RESULT}, 4.4.1).
+ * Access to the result keys of flows ({@code META_DECISION_FLOW_RESULT}, 4.4.1).
  *
  * @author K M Farhat Snigdah
  */

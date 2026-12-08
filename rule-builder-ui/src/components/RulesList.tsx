@@ -44,8 +44,7 @@ export default function RulesList({
   const [togglingId, setTogglingId] = useState<number | null>(null)
 
   const activeCount = rules.filter(r => r.active).length
-  const builder = rules.filter(r => r.sourceType === 'BUILDER').length
-  const drl = rules.filter(r => r.sourceType === 'DRL').length
+  const inactiveCount = rules.length - activeCount
   const labelOf = (flowCode: string | null) =>
     !flowCode ? '— shared' : (flows.find(f => f.flowCode === flowCode)?.label ?? prettyFlow(flowCode))
 
@@ -67,8 +66,8 @@ export default function RulesList({
     <div className="content-narrow">
       <div className="stat-row">
         <Stat icon={<IconRules />}    accent="#2056d6" value={activeCount}   label="Active rules" />
-        <Stat icon={<IconBuilder />}  accent="#6d49d4" value={builder}       label="Visual (Builder)" />
-        <Stat icon={<IconFileCode />} accent="#475069" value={drl}           label="Hand-written DRL" />
+        <Stat icon={<IconBuilder />}  accent="#6d49d4" value={rules.length}  label="All rules" />
+        <Stat icon={<IconFileCode />} accent="#475069" value={inactiveCount} label="Switched off" />
         <Stat icon={<IconFlows />}    accent="#0f9d6c" value={flows.length}  label="Flows wired" />
       </div>
 
@@ -91,11 +90,10 @@ export default function RulesList({
         ) : (
           <table className="table">
             <thead>
-              <tr><th>Rule</th><th>Flow</th><th>Group</th><th>Source</th><th>Active</th><th>Ver.</th><th></th></tr>
+              <tr><th>Rule</th><th>Flow</th><th>Group</th><th>Active</th><th>Ver.</th><th></th></tr>
             </thead>
             <tbody>
               {rules.map(r => {
-                const isBuilder = r.sourceType === 'BUILDER'
                 return (
                   <tr key={r.id} style={r.active ? undefined : { opacity: .55 }}>
                     <td>
@@ -104,19 +102,11 @@ export default function RulesList({
                     </td>
                     <td>{labelOf(r.flowCode)}</td>
                     <td><span className="grp-cell"><span className="gc-dot" style={{ background: groupColor(r.groupCode) }} /><span className={'badge ' + (r.groupCode === 'COMMON' ? 'badge-common' : 'badge-group')}>{r.groupCode}</span></span></td>
-                    <td>
-                      <span className={'badge ' + (isBuilder ? 'badge-builder' : 'badge-drl')}>
-                        {isBuilder ? <IconBuilder width={12} height={12} /> : <IconFileCode width={12} height={12} />}
-                        {isBuilder ? 'Builder' : 'DRL'}
-                      </span>
-                    </td>
                     <td><Toggle on={r.active} busy={togglingId === r.id} onClick={() => toggle(r)} /></td>
                     <td className="mono" style={{ color: 'var(--text-3)' }}>v{r.version}</td>
                     <td className="cell-actions">
                       <div className="flex" style={{ justifyContent: 'flex-end' }}>
-                        <button className="icon-btn" title={isBuilder ? 'Edit in builder' : 'DRL rules are read-only here'}
-                          onClick={() => onEdit(r)} disabled={!isBuilder}
-                          style={!isBuilder ? { opacity: .4, cursor: 'not-allowed' } : undefined}>
+                        <button className="icon-btn" title="Edit in builder" onClick={() => onEdit(r)}>
                           <IconEdit width={16} height={16} />
                         </button>
                         <button className="icon-btn danger" title="Delete permanently" onClick={() => setConfirm(r)}>

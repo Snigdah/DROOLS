@@ -9,7 +9,7 @@ import java.math.RoundingMode;
 /**
  * Loan flow - context key {@code emi}.
  *
- * <p>Scenario covered (rule-engine 4.2.0): <b>only single values, no DTO</b>. Both RULE_FLOW_LOOKUP_PARAM rows use
+ * <p>Scenario covered (rule-engine 4.2.0): <b>only single values, no DTO</b>. Both META_RULE_FLOW_LOOKUP_PARAM rows use
  * value mode:</p>
  * <pre>
  *   POSITION  PARAM_TYPE            SOURCE_PROPERTY  argument

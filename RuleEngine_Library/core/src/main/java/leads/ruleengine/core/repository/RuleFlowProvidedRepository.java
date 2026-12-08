@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
 /**
- * Access to the provided values of flows ({@code RULE_FLOW_PROVIDED}).
+ * Access to the provided values of flows ({@code META_RULE_FLOW_PROVIDED}).
  *
  * @author K M Farhat Snigdah
  */

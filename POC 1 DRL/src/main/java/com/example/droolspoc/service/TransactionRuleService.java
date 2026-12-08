@@ -12,13 +12,13 @@ import org.springframework.stereotype.Service;
  * <p><b>rule-engine 4.x:</b> no context class and no {@code buildContext()} any more. The service hands
  * the request to the library; the library</p>
  * <ol>
- *   <li>routes {@code TransactionRequest} to the flow (RULE_FLOW.REQUEST_CLASS),</li>
- *   <li>runs the flow's RULE_FLOW_LOOKUP rows in parallel on virtual threads - here 6 services, 7 methods:
+ *   <li>routes {@code TransactionRequest} to the flow (META_RULE_FLOW.REQUEST_CLASS),</li>
+ *   <li>runs the flow's META_RULE_FLOW_LOOKUP rows in parallel on virtual threads - here 6 services, 7 methods:
  *       {@code TransactionLookupService.transaction}, {@code LimitLookupService.userLimit},
  *       {@code ProductLookupService.product}, {@code UserLookupService.user},
  *       {@code UserLookupService.userBlock}, {@code RiskLookupService.riskProfile} (4.2: a DTO and three
  *       single values) and {@code FxRateLookupService.fxRates} (4.2: no parameter) - building each argument
- *       as its RULE_FLOW_LOOKUP_PARAM rows say, and skipping any whose key no active rule reads,</li>
+ *       as its META_RULE_FLOW_LOOKUP_PARAM rows say, and skipping any whose key no active rule reads,</li>
  *   <li>fires SECURITY, TRANSFER, VELOCITY, COMPLIANCE in order and returns the decision.</li>
  * </ol>
  * <p>A lookup that throws (unknown user, no limit, unknown account -> HTTP 422) stops the request at once

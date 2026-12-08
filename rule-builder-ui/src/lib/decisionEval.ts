@@ -1,11 +1,11 @@
 // -----------------------------------------------------------------------------
 // The "Try it" calculator: runs a decision rule on sample values in the browser, with the semantics of the
-// generated DRL (rule-engine 4.5.0) - for checking a rule while you build it. The engine itself computes with
+// generated DRL - for checking a rule while you build it. The engine itself computes with
 // BigDecimal (DECIMAL128); here numbers are JavaScript numbers, so a long division may differ in the last digits.
 //   - a condition on a missing (null) value is false (the null guard)
 //   - the first branch whose condition holds gives the value, else `otherwise`, else null
 //   - null operand or division by zero -> null; INTEGER / LONG are rounded HALF_UP
-//   - 4.5.5 LIKE / NOT_LIKE: case-sensitive contains / does not contain; a number is searched as plain digits
+//   - LIKE / NOT_LIKE: case-sensitive contains / does not contain; a number is searched as plain digits
 // -----------------------------------------------------------------------------
 import type { ConditionNode, DecisionRuleSpec, FieldCatalogRow, ValueNode } from '../api/ruleEngineApi'
 import { isGroup } from '../api/ruleEngineApi'
@@ -96,7 +96,7 @@ export function convert(x: Sample, dataType: string): Sample {
     case 'INTEGER': case 'LONG': { const n = asNum(x); return n === null ? null : Math.sign(n) * Math.round(Math.abs(n)) }
     case 'NUMBER': case 'DOUBLE': return asNum(x)
     case 'STRING': {
-      // 4.5.1: numbers as plain text without trailing zeros (the engine: BigDecimal.stripTrailingZeros().toPlainString())
+      // numbers as plain text without trailing zeros (the engine: BigDecimal.stripTrailingZeros().toPlainString())
       if (typeof x === 'number') return Number.isInteger(x) ? String(x) : String(Number(x.toPrecision(15)))
       return String(x)
     }

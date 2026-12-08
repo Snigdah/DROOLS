@@ -1,9 +1,9 @@
 // -----------------------------------------------------------------------------
-// Decision Builder (rule-engine 4.5.0): a decision rule RETURNS a value. It computes exactly one result key of
-// its flow (DECISION_FLOW_RESULT); a key is computed by one rule at most, so keys already mapped to another rule
+// Decision Builder: a decision rule RETURNS a value. It computes exactly one result key of
+// its flow (META_DECISION_FLOW_RESULT); a key is computed by one rule at most, so keys already mapped to another rule
 // can't be picked. Three steps:
 //   1  Rule      - name, flow, group
-//   2  Returns   - the result key (cards). rule-engine 4.5.2: a key may have several rules but ONE active rule -
+//   2  Returns   - the result key (cards). a key may have several rules but ONE active rule -
 //                  a key with another active rule can't be picked for an active rule; inactive rules are listed
 //                  on the card, and an inactive rule (saving keeps it off) may use any key
 //   3  Value     - either a DIRECT value (one formula / value, no conditions)
@@ -205,8 +205,6 @@ export default function DecisionRuleBuilder({
 }) {
   const { api } = useEngine()
   const initial = editing ? parseDecisionSpec(editing.sourceJson) : null
-  const legacy = !!editing && editing.sourceType === 'BUILDER' && !initial
-  const handWritten = !!editing && editing.sourceType === 'DRL'
   const flowExists = (code: string) => flows.some(f => f.flowCode === code)
   const ownGroups = (code: string) => (flows.find(f => f.flowCode === code)?.groups ?? []).filter(g => !g.shared).map(g => g.code)
 
@@ -238,7 +236,7 @@ export default function DecisionRuleBuilder({
   const ruleId = editing?.id ?? null
   const key = results.find(r => r.resultKey === resultKey)
   const kind: ValueKind = kindOfType(key?.dataType)
-  // 4.5.2: a new rule starts active, an edited rule keeps its on/off state
+  // a new rule starts active, an edited rule keeps its on/off state
   const willBeActive = !editing || editing.active
   const takenBy = (r: ResultView) => willBeActive && r.ruleId != null && r.ruleId !== ruleId
   const offRules = (r: ResultView) => (r.inactiveRules ?? []).filter(x => x.id !== ruleId)
@@ -359,7 +357,7 @@ export default function DecisionRuleBuilder({
   async function handleSave() {
     if (!check.valid) { setSaveError(check.error); return }
     const name = ruleName.trim() || 'Untitled rule'
-    const body = { ruleName: name, sourceType: 'BUILDER' as const, sourceJson: JSON.stringify(cleanDecisionSpec(spec)), createdBy: 'farhat' }
+    const body = { ruleName: name, sourceJson: JSON.stringify(cleanDecisionSpec(spec)), createdBy: 'farhat' }
     setSaving(true); setSaveError(null)
     try {
       let res: unknown
@@ -385,20 +383,6 @@ export default function DecisionRuleBuilder({
     }
   }
 
-  if (handWritten) {
-    return (
-      <>
-        <div className="backbar"><button className="back-btn" onClick={onBack}><IconBack width={16} height={16} /> Back</button>
-          <span className="ctx">Rules / {editing?.ruleName}</span></div>
-        <div className="card"><div className="card-body">
-          <div className="banner banner-err"><IconClose width={16} height={16} />
-            <div>This is a hand-written DRL rule — the Decision Builder edits builder rules only. Its DRL:</div></div>
-          <pre className="drl-view">{editing?.drlText}</pre>
-        </div></div>
-      </>
-    )
-  }
-
   const kLabel = resultKey || 'key'
   const fires = (i: number) => tryRes && tryRes.taken === i
 
@@ -410,13 +394,6 @@ export default function DecisionRuleBuilder({
     </div>
     <div className="builder-grid">
       <div>
-        {legacy && (
-          <div className="banner banner-err" style={{ marginBottom: 16 }}><IconClose width={16} height={16} />
-            <div><b>Old block/allow rule.</b> Since rule-engine 4.5.0 a decision rule returns a value for one result key.
-              Pick the key and build its value below — saving replaces the old definition.</div>
-          </div>
-        )}
-
         {editing && !editing.active && (
           <div className="banner banner-info" style={{ marginBottom: 16 }}>
             <div><b>This rule is switched off.</b> Saving keeps it off.
@@ -464,7 +441,7 @@ export default function DecisionRuleBuilder({
           </div>
           <div className="card-body">
             {loading ? <div className="fields-skeleton" style={{ height: 64 }} /> : results.length === 0 ? (
-              <div className="sub-note">This flow has no result keys. Add rows to <span className="mono">DECISION_FLOW_RESULT</span> (seed script) and reload.</div>
+              <div className="sub-note">This flow has no result keys. Add rows to <span className="mono">META_DECISION_FLOW_RESULT</span> (seed script) and reload.</div>
             ) : (
               <div className="kgrid" role="radiogroup" aria-label="Result key">
                 {results.map(r => {

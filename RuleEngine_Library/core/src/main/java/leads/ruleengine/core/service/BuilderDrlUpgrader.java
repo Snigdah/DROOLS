@@ -61,13 +61,6 @@ public class BuilderDrlUpgrader {
         int changed = 0;
         List<String> failures = new ArrayList<>();
         for (RuleDefinition rule : ruleRepository.findAll()) {
-            if (!RuleDefinition.SOURCE_BUILDER.equals(rule.getSourceType())) {
-                if (rule.isActive()) {
-                    log.warn("Rule {} ('{}') is hand-written DRL. DRL rules are not supported in 4.0.0 and never fire.",
-                            rule.getId(), rule.getRuleName());
-                }
-                continue;
-            }
             RuleGroup group = rule.getGroup();
             RuleFlow flow = group == null ? null : group.getFlow();
             if (flow == null || rule.getSourceJson() == null) {
@@ -108,7 +101,7 @@ public class BuilderDrlUpgrader {
         try {
             return generate(rule, group, flow, true);
         } catch (RuleTypeException e) {
-            log.warn("Rule {} ('{}', {}.{}) breaks the 4.5.6 type rules and is kept as it is: {} "
+            log.warn("Rule {} ('{}', {}.{}) breaks the type rules and is kept as it is: {} "
                             + "Fix the rule in the builder - saving it again needs matching types.",
                     rule.getId(), rule.getRuleName(), flow.getFlowCode(), group.getGroupCode(), e.getMessage());
             return generate(rule, group, flow, false);

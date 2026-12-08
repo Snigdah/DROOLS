@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 
 /**
  * How one argument of a lookup method is built from the request (4.2.0). Computed once when the registry is
- * built, from one {@code DECISION_FLOW_LOOKUP_PARAM} row; applied on every request.
+ * built, from one {@code META_DECISION_FLOW_LOOKUP_PARAM} row; applied on every request.
  *
  * <ul>
  *   <li><b>{@link Mode#DTO}</b> ({@code SOURCE_PROPERTY} empty): a new instance of the parameter type, filled by

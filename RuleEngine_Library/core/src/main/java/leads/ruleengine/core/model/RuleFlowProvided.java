@@ -13,7 +13,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 /**
- * One value a flow's caller provides ({@code RULE_FLOW_PROVIDED}): the service passes it itself in
+ * One value a flow's caller provides ({@code META_RULE_FLOW_PROVIDED}): the service passes it itself in
  * {@code ruleEngine.execute(request, Map.of(targetName, value))}. There is no method - the library never looks
  * it up. The row only declares the key and the value's class, so builder rules on it get a typed cast and a
  * misspelt field is rejected when the rule is saved, and the engine can check what the caller passes.
@@ -24,13 +24,13 @@ import jakarta.persistence.UniqueConstraint;
  * @author K M Farhat Snigdah
  */
 @Entity
-@Table(name = "RULE_FLOW_PROVIDED",
-        uniqueConstraints = @UniqueConstraint(name = "UK_RULE_FLOW_PROVIDED_TARGET", columnNames = {"FLOW_ID", "TARGET_NAME"}))
+@Table(name = "META_RULE_FLOW_PROVIDED",
+        uniqueConstraints = @UniqueConstraint(name = "UK_META_RULE_FLOW_PROVIDED_TARGET", columnNames = {"FLOW_ID", "TARGET_NAME"}))
 public class RuleFlowProvided {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "rule_flow_provided_seq")
-    @SequenceGenerator(name = "rule_flow_provided_seq", sequenceName = "RULE_FLOW_PROVIDED_SEQ", allocationSize = 1)
+    @SequenceGenerator(name = "rule_flow_provided_seq", sequenceName = "META_RULE_FLOW_PROVIDED_SEQ", allocationSize = 1)
     private Long id;
 
     /** Owning flow. EAGER - small table. */

@@ -26,13 +26,13 @@ import jakarta.persistence.UniqueConstraint;
  * @author K M Farhat Snigdah
  */
 @Entity
-@Table(name = "DECISION_FIELD_CATALOG",
-        uniqueConstraints = @UniqueConstraint(name = "UK_DEC_FIELD", columnNames = {"FLOW_ID", "FIELD_KEY"}))
+@Table(name = "META_DECISION_FIELD_CATALOG",
+        uniqueConstraints = @UniqueConstraint(name = "UK_META_DEC_FIELD", columnNames = {"FLOW_ID", "FIELD_KEY"}))
 public class DecisionFieldCatalog {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "decision_field_catalog_seq")
-    @SequenceGenerator(name = "decision_field_catalog_seq", sequenceName = "DECISION_FIELD_CATALOG_SEQ", allocationSize = 1)
+    @SequenceGenerator(name = "decision_field_catalog_seq", sequenceName = "META_DECISION_FIELD_CATALOG_SEQ", allocationSize = 1)
     private Long id;
 
     /** Owning flow, or NULL for a shared field shown in every flow. EAGER - small table. */

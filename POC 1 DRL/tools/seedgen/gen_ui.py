@@ -31,7 +31,7 @@ def leaf(c,cx):
     l=cx.get(c['field'])
     r=cx.get(c['valueField']) if 'valueField' in c else c['value']
     if l is None or r is None: return False
-    if c['operator'] in ('LIKE','NOT_LIKE'):          # 4.5.5: contains / does not contain, case-sensitive
+    if c['operator'] in ('LIKE','NOT_LIKE'):          # contains / does not contain, case-sensitive
         t=str(l) if not isinstance(l,D) else format(l.normalize(),'f')
         return (str(r) in t) == (c['operator']=='LIKE')
     if isinstance(l,D) or isinstance(l,int) and not isinstance(l,bool): l=D(str(l)); r=D(str(r)) if not isinstance(r,str) else r

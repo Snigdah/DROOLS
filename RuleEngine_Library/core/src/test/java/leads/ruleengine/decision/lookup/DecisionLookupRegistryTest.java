@@ -28,7 +28,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * DECISION_FLOW_LOOKUP + DECISION_FLOW_PROVIDED resolution: both tables feed one key space per flow, provided rows need
+ * META_DECISION_FLOW_LOOKUP + META_DECISION_FLOW_PROVIDED resolution: both tables feed one key space per flow, provided rows need
  * only a loadable class, lookup rows a real bean method.
  */
 class DecisionLookupRegistryTest {

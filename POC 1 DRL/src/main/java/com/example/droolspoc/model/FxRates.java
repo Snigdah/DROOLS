@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 
 /**
  * Transfer flow - context key {@code fxRates}. Returned by {@code FxRateLookupService.fxRates()}, the POC's example
- * of a lookup method with <b>no parameter at all</b> (rule-engine 4.2.0: a lookup without RULE_FLOW_LOOKUP_PARAM
+ * of a lookup method with <b>no parameter at all</b> (rule-engine 4.2.0: a lookup without META_RULE_FLOW_LOOKUP_PARAM
  * rows). The values come from configuration ({@code poc.fx.*} in application.yml).
  *
  * <p>Rules read {@code fxRates.usdCapPerTxn} (catalog field).</p>

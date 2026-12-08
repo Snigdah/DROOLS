@@ -16,7 +16,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ConditionLeaf implements ConditionNode {
 
-    /** Field key from RULE_FIELD_CATALOG, e.g. {@code transaction.amount}. */
+    /** Field key from META_RULE_FIELD_CATALOG, e.g. {@code transaction.amount}. */
     public String field;
 
     /**

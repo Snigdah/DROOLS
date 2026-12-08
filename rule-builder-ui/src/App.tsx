@@ -54,7 +54,7 @@ function BuilderPage({ d }: { d: Data }) {
   const { kind } = useEngine()
   const editing = ruleId ? d.rules.find(r => String(r.id) === ruleId) ?? null : null
   if (ruleId && !editing) return <Navigate to={R('/rules')} replace />
-  // the decision engine's rules return a value (4.5.0): their own builder
+  // the decision engine's rules return a value: their own builder
   const Builder = kind === 'decision' ? DecisionRuleBuilder : RuleBuilder
   return (
     <Builder

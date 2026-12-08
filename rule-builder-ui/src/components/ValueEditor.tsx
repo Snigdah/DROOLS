@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------------------
-// The VALUE a decision rule returns into its key (rule-engine 4.5.0), one simple control per key type:
+// The VALUE a decision rule returns into its key, one simple control per key type:
 //   number keys (NUMBER / INTEGER / LONG / DOUBLE) - a formula box: 5000, a field, or  income * 3 - 500
 //   text keys (STRING)                             - a text, or a text field
 //   true/false keys (BOOLEAN)                      - true, false, a field, or a condition (true when it holds)
@@ -21,7 +21,7 @@ function modeOf(v: ValueNode, kind: ValueKind, fields: FieldCatalogRow[]): Mode 
   if (v.type === 'LITERAL' && v.value === null) return 'NULL'
   if (kind === 'NUMBER') return 'FORMULA'
   if (kind === 'STRING') {
-    // a text key with a calculation, a number or a number field: the formula box (rule-engine 4.5.1)
+    // a text key with a calculation, a number or a number field: the formula box
     if (v.type === 'OP' || invalidMessage(v) !== null || (v.type === 'LITERAL' && typeof v.value === 'number')) return 'FORMULA'
     if (v.type === 'FIELD' && kindOfField(fieldByKey(fields, v.field)) === 'NUMBER') return 'FORMULA'
   }
@@ -38,7 +38,7 @@ const MODES: Record<ValueKind, { m: Mode; label: string; hint: string }[]> = {
   ],
   STRING: [
     { m: 'TEXT', label: 'Text', hint: 'a fixed text' },
-    { m: 'FORMULA', label: 'Calculation', hint: 'a number or an equation, e.g. a * b / 3 — the result is written as text (rule-engine 4.5.1)' },
+    { m: 'FORMULA', label: 'Calculation', hint: 'a number or an equation, e.g. a * b / 3 — the result is written as text' },
     { m: 'FIELD', label: 'From a field', hint: 'copy a text field' },
     { m: 'NULL', label: 'No value', hint: 'the key stays null' },
   ],

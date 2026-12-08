@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * One resolved lookup row: which method of which bean to call, how each argument is built from the request
- * ({@link ArgumentPlan}, one per {@code RULE_FLOW_LOOKUP_PARAM} row, in position order), and under which key the
+ * ({@link ArgumentPlan}, one per {@code META_RULE_FLOW_LOOKUP_PARAM} row, in position order), and under which key the
  * result goes. Immutable apart from the lazily resolved bean; built by {@link LookupRegistry}.
  *
  * <p>The bean instance is fetched on first use (and then cached), so building the registry never forces

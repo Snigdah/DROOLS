@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Access to the field catalog ({@code RULE_FIELD_CATALOG}) that powers the builder dropdowns.
+ * Access to the field catalog ({@code META_RULE_FIELD_CATALOG}) that powers the builder dropdowns.
  *
  * @author K M Farhat Snigdah
  */

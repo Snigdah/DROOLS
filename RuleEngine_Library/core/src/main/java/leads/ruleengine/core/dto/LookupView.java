@@ -3,7 +3,7 @@ package leads.ruleengine.core.dto;
 import java.util.List;
 
 /**
- * Read model for one RULE_FLOW_LOOKUP row, its parameters and what the registry resolved them to.
+ * Read model for one META_RULE_FLOW_LOOKUP row, its parameters and what the registry resolved them to.
  *
  * @param id               row id
  * @param flowCode         owning flow

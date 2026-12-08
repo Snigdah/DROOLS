@@ -103,7 +103,7 @@ export default function RuleBuilder({
   async function handleSave() {
     if (!check.valid) { setSaveError(check.error); return }
     const name = ruleName.trim() || 'Untitled rule'
-    const body = { ruleName: name, sourceType: 'BUILDER' as const, sourceJson: JSON.stringify(cleanSpec(spec)), createdBy: 'farhat' }
+    const body = { ruleName: name, sourceJson: JSON.stringify(cleanSpec(spec)), createdBy: 'farhat' }
     setSaving(true); setSaveError(null)
     try {
       let res: unknown

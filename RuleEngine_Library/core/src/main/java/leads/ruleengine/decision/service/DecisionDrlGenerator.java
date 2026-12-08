@@ -32,7 +32,7 @@ import java.util.Set;
  * Turns a decision rule (SOURCE_JSON, {@link BuilderRuleSpec}) into executable DRL (DRL_TEXT).
  *
  * <p><b>4.5.0 - decision rules return a value.</b> A rule computes ONE result key of its flow
- * ({@code DECISION_FLOW_RESULT}) through an if / else-if / else chain. Every branch becomes one Drools rule whose
+ * ({@code META_DECISION_FLOW_RESULT}) through an if / else-if / else chain. Every branch becomes one Drools rule whose
  * pattern is the branch condition AND "no earlier branch holds" ({@code not} patterns), so at most one branch of a
  * rule fires; the {@code otherwise} value becomes a rule with only the {@code not} patterns:</p>
  * <pre>
@@ -149,17 +149,16 @@ public class DecisionDrlGenerator {
     }
 
     /**
-     * The DECISION_FLOW_RESULT row a rule computes, or a {@link RuleCompilationException} saying why there is none.
+     * The META_DECISION_FLOW_RESULT row a rule computes, or a {@link RuleCompilationException} saying why there is none.
      */
     public DecisionFlowResult resultKeyOf(BuilderRuleSpec spec, Long flowId, String flowCode) {
         if (spec.resultKey == null || spec.resultKey.isBlank()) {
-            throw new RuleCompilationException("Rule '" + spec.ruleName + "' has no resultKey. Since 4.5.0 a decision rule "
-                    + "returns a value into one DECISION_FLOW_RESULT key of its flow (block/allow rules are no longer "
-                    + "supported): set resultKey and branches / otherwise.");
+            throw new RuleCompilationException("Rule '" + spec.ruleName + "' has no resultKey. A decision rule "
+                    + "returns a value into one META_DECISION_FLOW_RESULT key of its flow: set resultKey and branches / otherwise.");
         }
         DecisionFlowResult key = resultRepository.findByFlow_IdAndResultKey(flowId, spec.resultKey.trim())
                 .orElseThrow(() -> new RuleCompilationException("Flow " + flowCode + " has no result key '"
-                        + spec.resultKey.trim() + "' (DECISION_FLOW_RESULT)."));
+                        + spec.resultKey.trim() + "' (META_DECISION_FLOW_RESULT)."));
         if (key.javaType() == null) {
             throw new RuleCompilationException("Result key '" + key.getResultKey() + "' of flow " + flowCode
                     + " has an unknown DATA_TYPE '" + key.getDataType() + "'.");
@@ -630,7 +629,7 @@ public class DecisionDrlGenerator {
         Class<?> type = ctx.types.get(root);
         if (type == null) {
             throw new RuleCompilationException("Field \"" + fieldKey + "\" reads root \"" + root + "\", but flow "
-                    + ctx.flowCode + " has no DECISION_FLOW_LOOKUP or DECISION_FLOW_PROVIDED row for it. Add one for this root first.");
+                    + ctx.flowCode + " has no META_DECISION_FLOW_LOOKUP or META_DECISION_FLOW_PROVIDED row for it. Add one for this root first.");
         }
         return new Path(root, rest, type, checkPath(fieldKey, type, rest));
     }

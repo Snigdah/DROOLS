@@ -8,7 +8,7 @@ python tools\seedgen\gen_sql.py db\sentinel-oracle
 python tools\seedgen\gen_ps1.py .
 ```
 
-`gen_sql.py` writes `05_seed_rules.sql` (full seed) and `08_seed_4_2_0_additions.sql`; `gen_ps1.py` writes
+`gen_sql.py` writes `05_seed_rules.sql` (full seed); `gen_ps1.py` writes
 `seed.ps1` and `test-requests.http`.
 
 `gen_ui.py` writes the rule-builder-ui test-console scenarios (each with the rules that block it, checked

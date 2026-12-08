@@ -10,7 +10,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 
 /**
- * Card issuance payload (decision flow CARD_ISSUANCE). Routed by its class name through DECISION_FLOW.REQUEST_CLASS.
+ * Card issuance payload (decision flow CARD_ISSUANCE). Routed by its class name through META_DECISION_FLOW.REQUEST_CLASS.
  * {@code cardType} and {@code monthlyIncome} feed the card offer as single values (value mode);
  * {@code userId} and {@code accountNo} fill parameter DTOs by name.
  */

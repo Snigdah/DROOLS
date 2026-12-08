@@ -33,7 +33,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * CRUD for routing: the flow master ({@code RULE_FLOW}) and its agenda groups ({@code RULE_GROUP}).
+ * CRUD for routing: the flow master ({@code META_RULE_FLOW}) and its agenda groups ({@code DEFN_RULE_GROUP}).
  *
  * <p><b>Two independent operations</b> on a flow or a group (and on a rule, in {@link RuleAdminService}):
  * <ul>
@@ -126,7 +126,6 @@ public class FlowAdminService {
         boolean isNew = flow.getId() == null;
         flow.setFlowCode(req.flowCode());
         flow.setRequestClass(blankToNull(req.requestClass()));
-        flow.setFactType(req.factType());
         flow.setLabel(req.label());
         if (isNew) {
             flow.setActive(true);   // new flows start active; an existing flow keeps its flag
@@ -478,8 +477,8 @@ public class FlowAdminService {
 
         List<RuleDefinition> regenerated = new ArrayList<>();
         for (RuleDefinition rule : ruleRepository.findByGroup_IdOrderByRuleNameAsc(g.getId())) {
-            if (!RuleDefinition.SOURCE_BUILDER.equals(rule.getSourceType()) || g.getFlow() == null) {
-                continue;   // hand-written DRL is left untouched
+            if (g.getFlow() == null || rule.getSourceJson() == null) {
+                continue;
             }
             RuleDefinition copy = RuleAdminService.copyOf(rule);
             // only the agenda group changes: an older rule that breaks the 4.5.6 type rules keeps working (no check)
@@ -532,7 +531,7 @@ public class FlowAdminService {
     }
 
     private static FlowView toView(RuleFlow f, List<GroupView> groups) {
-        return new FlowView(f.getId(), f.getFlowCode(), f.getRequestClass(), f.getFactType(),
+        return new FlowView(f.getId(), f.getFlowCode(), f.getRequestClass(),
                 f.getLabel(), f.isActive(), groups);
     }
 }

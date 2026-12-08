@@ -1,10 +1,10 @@
-import { useState, Fragment } from 'react'
+import { Fragment } from 'react'
 import type { CSSProperties } from 'react'
 import type { RuleView } from '../api/ruleEngineApi'
 import type { FlowMeta, GroupMeta } from '../data/catalog'
 import { groupColor } from '../data/catalog'
 import { resultKeyOf } from '../lib/decisionSpec'
-import { IconBack, IconPlus, IconEdit, IconArrow, IconBuilder, IconFileCode, IconTrash } from './icons'
+import { IconBack, IconPlus, IconEdit, IconBuilder, IconTrash } from './icons'
 
 /** Level 3 — one rule group: the rules inside it, with add / edit / delete / toggle. */
 export default function GroupDetail({
@@ -19,7 +19,6 @@ export default function GroupDetail({
 }) {
   const gc = groupColor(group.code)
   const grp = rules.filter(r => r.groupId === group.id)
-  const [openDrl, setOpenDrl] = useState<number | null>(null)
 
   function del(e: React.MouseEvent, r: RuleView) {
     e.stopPropagation()
@@ -54,35 +53,31 @@ export default function GroupDetail({
           )}
 
           {grp.map(r => {
-            const isBuilder = r.sourceType === 'BUILDER'
             return (
               <Fragment key={r.id}>
                 <div className="fl-rule" style={{ '--gc': gc, opacity: r.active ? 1 : .55 } as CSSProperties}
-                  onClick={() => (isBuilder ? onEditRule(r) : setOpenDrl(openDrl === r.id ? null : r.id))}>
+                  onClick={() => onEditRule(r)}>
                   <div className="fl-rule-main">
                     <div className="fl-rule-name">{r.ruleName}</div>
                     <div className="fl-rule-meta">
-                      {isBuilder ? 'Visual Builder' : 'Hand-written DRL'} · v{r.version}
+                      Visual Builder · v{r.version}
                       {resultKeyOf(r.sourceJson) && <> · returns <span className="mono">{resultKeyOf(r.sourceJson)}</span></>}
                     </div>
                   </div>
-                  <span className={'badge ' + (isBuilder ? 'badge-builder' : 'badge-drl')}>
-                    {isBuilder ? <IconBuilder width={12} height={12} /> : <IconFileCode width={12} height={12} />}
-                    {isBuilder ? 'Builder' : 'DRL'}
+                  <span className="badge badge-builder">
+                    <IconBuilder width={12} height={12} />
+                    Builder
                   </span>
                   <button className="btn btn-ghost sm" title="Activate / deactivate" onClick={e => toggle(e, r)}>
                     {r.active ? 'On' : 'Off'}
                   </button>
-                  <span className={'fl-rule-go' + (isBuilder ? '' : ' muted')}>
-                    {isBuilder
-                      ? <><IconEdit width={14} height={14} /> Edit</>
-                      : <>{openDrl === r.id ? 'Hide' : 'View DRL'} <IconArrow width={14} height={14} /></>}
+                  <span className="fl-rule-go">
+                    <IconEdit width={14} height={14} /> Edit
                   </span>
                   <button className="fl-del" title="Delete rule" onClick={e => del(e, r)}>
                     <IconTrash width={15} height={15} />
                   </button>
                 </div>
-                {!isBuilder && openDrl === r.id && <div className="fl-drl"><pre>{r.drlText}</pre></div>}
               </Fragment>
             )
           })}

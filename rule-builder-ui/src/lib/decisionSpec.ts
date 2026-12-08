@@ -1,11 +1,11 @@
 // -----------------------------------------------------------------------------
-// Helpers for decision rules (rule-engine 4.5.0, return-based): the builder's spec, value nodes, kinds,
+// Helpers for decision rules (return-based): the builder's spec, value nodes, kinds,
 // normalising and the client-side check. The server (POST /admin/decision/rules/preview) does the real
 // compile check; this only stops obviously incomplete rules before we bother it.
 //
 // Kinds mirror DecisionDrlGenerator: a value is a NUMBER, STRING or BOOLEAN (or null, which fits every key).
 //   NUMBER, INTEGER, LONG, DOUBLE keys take numbers (INTEGER / LONG are rounded HALF_UP by the engine)
-//   STRING keys take text - and since rule-engine 4.5.1 also a number or true/false, written as plain text
+//   STRING keys take text - and also a number or true/false, written as plain text
 //   BOOLEAN keys take true/false or a condition.
 // -----------------------------------------------------------------------------
 import type {
@@ -110,7 +110,7 @@ function checkValue(v: ValueNode, want: ValueKind, where: string, fields: FieldC
       if (invalidMessage(v)) return `${where}: ${invalidMessage(v)}.`
       if (want === 'NUMBER' && (typeof v.value !== 'number' || !isFinite(v.value))) return `${where}: enter a number.`
       if (want === 'BOOLEAN' && typeof v.value !== 'boolean') return `${where}: pick true or false.`
-      // 4.5.1: a text key also takes a number or true/false (written as plain text)
+      // a text key also takes a number or true/false (written as plain text)
       if (want === 'STRING' && !['string', 'number', 'boolean'].includes(typeof v.value)) return `${where}: enter a text.`
       if (want === 'STRING' && typeof v.value === 'number' && !isFinite(v.value)) return `${where}: enter a number.`
       return null
@@ -137,7 +137,7 @@ export function validateDecision(spec: DecisionRuleSpec, fields: FieldCatalogRow
   if (!spec.ruleName?.trim()) return bad('Rule name is required.')
   if (!spec.agendaGroup) return bad('Pick a group.')
   if (!spec.resultKey || !key) return bad('Pick the result key this rule computes.')
-  // rule-engine 4.5.2: a key may have several rules but one ACTIVE rule - an inactive rule can be saved for any key
+  // a key may have several rules but one ACTIVE rule - an inactive rule can be saved for any key
   if (willBeActive && key.ruleId != null && key.ruleId !== ruleId) {
     return bad(`"${key.resultKey}" already has the active rule "${key.ruleName}" — switch it off first (or save this rule switched off).`)
   }
@@ -174,7 +174,7 @@ export function valueText(v: ValueNode, fields: FieldCatalogRow[], top = true): 
   }
 }
 
-/** Parse a stored SOURCE_JSON; old block/allow specs (4.4 and earlier) give null. */
+/** Parse a stored SOURCE_JSON; a spec that is not a decision rule gives null. */
 export function parseDecisionSpec(json: string | null | undefined): DecisionRuleSpec | null {
   if (!json) return null
   try {

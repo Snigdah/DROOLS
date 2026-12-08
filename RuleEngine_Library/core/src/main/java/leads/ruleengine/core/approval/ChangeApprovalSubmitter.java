@@ -27,8 +27,8 @@ public class ChangeApprovalSubmitter {
     private static final Logger log = LoggerFactory.getLogger(ChangeApprovalSubmitter.class);
 
     /** Table names as changeboard records them in {@code TREG_APPROVAL_TABLES.TABLE_NM}. */
-    public static final String RULE_TABLE = "RULE_DEFINITION";
-    public static final String GROUP_TABLE = "RULE_GROUP";
+    public static final String RULE_TABLE = "DEFN_RULE_DEFINITION";
+    public static final String GROUP_TABLE = "DEFN_RULE_GROUP";
 
     /** {@code TREG_APPROVAL.APPROVE_FLAG} value for a set still waiting on approvers. */
     private static final int PENDING = ApprovalStatus.PENDING.getValue();
@@ -87,7 +87,7 @@ public class ChangeApprovalSubmitter {
      * Refuse a second change while the row already sits in a pending approval set (directly, or
      * as a child of a pending group change).
      *
-     * @param table the business table, e.g. {@code RULE_DEFINITION}
+     * @param table the business table, e.g. {@code DEFN_RULE_DEFINITION}
      * @param ids   primary keys to check
      */
     public void assertNotPending(String table, Collection<Long> ids) {

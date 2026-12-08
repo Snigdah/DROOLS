@@ -1,15 +1,15 @@
 @echo off
 rem ============================================================================
-rem  Decision engine (rule-engine 4.3.0) - create the DECISION_* tables and load all data, in one go:
+rem  Decision engine (rule-engine 5.0.0) - create the META_DECISION_* / DEFN_DECISION_* tables and load all data, in one go:
 rem      cd /d "D:\RULE_ENGINE_UPDATE\POC 1 DRL\db\sentinel-oracle" && decision_setup.bat
-rem  Runs D01 (tables), D02 (business rows), D03 (flows, lookups, fields, rules), D04 (DECISION_FLOW_RESULT
-rem  table + result keys, 4.4.1), D05 (DECISION_DEFINITION.RESULT_ID column) through run_sql.bat and
+rem  Runs D01 (tables), D02 (business rows), D03 (flows, lookups, fields, rules), D04 (result keys)
+rem  through run_sql.bat and
 rem  stops at the first script that fails. Another DB: set DB_URL / DB_USERNAME / DB_PASSWORD first.
 rem  Already set up? Use decision_reset.bat instead (drops the decision objects, then runs this).
 rem ============================================================================
 setlocal
 cd /d "%~dp0"
-for %%S in (D01_decision_create.sql D02_decision_business_data.sql D03_decision_seed_rules.sql D04_decision_flow_result.sql D05_decision_rule_result.sql) do (
+for %%S in (D01_decision_create.sql D02_decision_business_data.sql D03_decision_seed_rules.sql D04_decision_flow_result.sql) do (
     echo.
     echo ==================== %%S ====================
     call run_sql.bat %%S >nul

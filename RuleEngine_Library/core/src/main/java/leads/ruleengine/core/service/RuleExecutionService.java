@@ -26,7 +26,7 @@ import java.util.Objects;
  *
  * <p>Per call:</p>
  * <ol>
- *   <li>route - {@code request.getClass().getName()} selects the flow ({@code RULE_FLOW.REQUEST_CLASS})
+ *   <li>route - {@code request.getClass().getName()} selects the flow ({@code META_RULE_FLOW.REQUEST_CLASS})
  *       and its active agenda groups; an inactive flow returns a passing result without any lookup;</li>
  *   <li>check the {@code provided} map against the flow's provided rows;</li>
  *   <li>plan - the flow's lookup rows whose key an active rule reads

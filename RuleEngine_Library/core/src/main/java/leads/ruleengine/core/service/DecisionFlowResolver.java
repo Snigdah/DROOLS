@@ -106,7 +106,7 @@ public class DecisionFlowResolver {
         Long flowId = requestToFlow.get(requestClass);
         if (flowId == null) {
             throw new FlowNotConfiguredException(
-                    "No flow mapped for request class '" + requestClass + "'. Seed a RULE_FLOW row with this "
+                    "No flow mapped for request class '" + requestClass + "'. Seed a META_RULE_FLOW row with this "
                             + "request_class (or POST /admin/flows with requestClass set).");
         }
         return flowId;

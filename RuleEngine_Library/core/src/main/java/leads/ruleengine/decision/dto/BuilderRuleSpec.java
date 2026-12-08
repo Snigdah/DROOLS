@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * A decision rule as the Rule Builder saves it ({@code SOURCE_JSON}), and the input the {@code DecisionDrlGenerator}
  * turns into DRL. <b>4.5.0: decision rules return a value.</b> A rule computes the value of exactly ONE result key
- * of its flow ({@code DECISION_FLOW_RESULT.RESULT_KEY}); a key is computed by one rule at most.
+ * of its flow ({@code META_DECISION_FLOW_RESULT.RESULT_KEY}); a key is computed by one rule at most.
  *
  * <p>The value comes from an if / else-if / else chain: the first branch whose condition holds gives the value;
  * when none holds, {@link #otherwise} gives it; without {@code otherwise} the key stays {@code null}. A rule with
@@ -45,7 +45,7 @@ public class BuilderRuleSpec {
     public String flow;
     public String agendaGroup;
 
-    /** The DECISION_FLOW_RESULT key of the rule's flow this rule computes. */
+    /** The META_DECISION_FLOW_RESULT key of the rule's flow this rule computes. */
     public String resultKey;
 
     /** if / else-if branches, in order; the first that holds gives the value. May be empty. */

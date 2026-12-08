@@ -45,7 +45,7 @@ public class ProvidedValidator {
             }
             if (fl.isLookupKey(key)) {
                 throw new IllegalArgumentException("\"" + key + "\" is looked up by flow " + flowCode
-                        + " and cannot be provided. Move its RULE_FLOW_LOOKUP row to RULE_FLOW_PROVIDED to pass it yourself.");
+                        + " and cannot be provided. Move its META_RULE_FLOW_LOOKUP row to META_RULE_FLOW_PROVIDED to pass it yourself.");
             }
             throw new IllegalArgumentException("\"" + key + "\" is not a provided value of flow " + flowCode
                     + ". Declared provided values: " + fl.provided().keySet() + ".");

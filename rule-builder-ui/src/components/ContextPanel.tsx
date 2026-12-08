@@ -1,9 +1,9 @@
 // -----------------------------------------------------------------------------
-// How a flow's rule context is built (rule-engine 4.2):
-//   RULE_FLOW_LOOKUP       - methods the library calls
-//   RULE_FLOW_LOOKUP_PARAM - their parameters, in order: a DTO filled from the request by property name
+// How a flow's rule context is built:
+//   META_RULE_FLOW_LOOKUP       - methods the library calls
+//   META_RULE_FLOW_LOOKUP_PARAM - their parameters, in order: a DTO filled from the request by property name
 //                            (no source property) or one request property passed as it is (source property)
-//   RULE_FLOW_PROVIDED     - values the business service passes in execute(request, Map.of(key, value))
+//   META_RULE_FLOW_PROVIDED     - values the business service passes in execute(request, Map.of(key, value))
 // plus the field catalog the Rule Builder offers (each field's first DRL_PATH segment is a key).
 // Everything here is live data from the admin API; nothing is hard-coded per flow.
 // -----------------------------------------------------------------------------
@@ -70,7 +70,7 @@ function UsedChip({ k, req }: { k: string; req: RequiredDataView | null }) {
 export default function ContextPanel({ flowCode, flash }: { flowCode: string; flash: (m: string) => void }) {
   const engine = useEngine()
   const api = engine.api
-  const T = engine.tablePrefix
+  const T = 'META_' + engine.tablePrefix          // 5.0.0: lookups and provided values live in META_ tables
   const [lookups, setLookups] = useState<LookupView[]>([])
   const [provided, setProvided] = useState<ProvidedView[]>([])
   const [fields, setFields] = useState<FieldCatalogRow[]>([])

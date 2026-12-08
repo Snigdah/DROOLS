@@ -5,7 +5,7 @@
 --   psql -U postgres -d ruleengine -f db/schema.sql
 --
 -- Routing is 1:1 - one request_class maps to one flow - so request_class is a column on
--- RULE_FLOW, not a separate mapping table. A rule belongs to a specific group ROW (group_id),
+-- META_RULE_FLOW, not a separate mapping table. A rule belongs to a specific group ROW (group_id),
 -- so two flows can each have a "COMPLIANCE" group with completely different rules, and the same
 -- display name may repeat across different groups. flow_id NULL on a group/field = shared (COMMON).
 --

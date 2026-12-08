@@ -3,7 +3,7 @@ package leads.ruleengine.core.dto;
 import java.util.List;
 
 /**
- * Read model for one RULE_FLOW_LOOKUP_PARAM row and how the registry builds the argument.
+ * Read model for one META_RULE_FLOW_LOOKUP_PARAM row and how the registry builds the argument.
  *
  * @param position       1-based position in the method's parameter list
  * @param paramType      declared parameter type, as stored

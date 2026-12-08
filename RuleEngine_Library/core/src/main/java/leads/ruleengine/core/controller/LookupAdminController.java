@@ -21,13 +21,13 @@ import java.util.List;
 /**
  * Runtime management of a flow's context sources.
  *
- * <p>RULE_FLOW_LOOKUP - methods the library calls:</p>
+ * <p>META_RULE_FLOW_LOOKUP - methods the library calls:</p>
  * <ul>
  *   <li>{@code GET    /admin/flows/{flowCode}/lookups} - the flow's lookups and what each resolved to.</li>
  *   <li>{@code POST   /admin/flows/{flowCode}/lookups} - add one (validated before it is saved).</li>
  *   <li>{@code DELETE /admin/lookups/{id}} - delete one (409 while an active rule reads its key).</li>
  * </ul>
- * <p>RULE_FLOW_PROVIDED - values the caller passes in {@code execute(request, provided)}:</p>
+ * <p>META_RULE_FLOW_PROVIDED - values the caller passes in {@code execute(request, provided)}:</p>
  * <ul>
  *   <li>{@code GET    /admin/flows/{flowCode}/provided}</li>
  *   <li>{@code POST   /admin/flows/{flowCode}/provided}</li>

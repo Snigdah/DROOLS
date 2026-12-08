@@ -31,8 +31,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * The resolved, in-memory form of every {@code RULE_FLOW_LOOKUP} row with its {@code RULE_FLOW_LOOKUP_PARAM} rows
- * (methods the library calls) and every {@code RULE_FLOW_PROVIDED} row (values the caller passes). Both key tables
+ * The resolved, in-memory form of every {@code META_RULE_FLOW_LOOKUP} row with its {@code META_RULE_FLOW_LOOKUP_PARAM} rows
+ * (methods the library calls) and every {@code META_RULE_FLOW_PROVIDED} row (values the caller passes). Both key tables
  * share one key space per flow. All class loading, reflection and validation happens here, once, at startup and
  * on reload; a request only reads {@link #forFlow(Long)}.
  *
@@ -78,7 +78,7 @@ public class LookupRegistry {
         Map<Long, FlowLookups> built = new HashMap<>();
         List<String> errors = buildAll(built);
         if (!errors.isEmpty()) {
-            throw new IllegalStateException("RULE_FLOW_LOOKUP / RULE_FLOW_PROVIDED have " + errors.size()
+            throw new IllegalStateException("META_RULE_FLOW_LOOKUP / META_RULE_FLOW_PROVIDED have " + errors.size()
                     + " invalid row(s); the rule engine cannot start:\n - " + String.join("\n - ", errors));
         }
         this.byFlow = Map.copyOf(built);
@@ -234,11 +234,11 @@ public class LookupRegistry {
         return out;
     }
 
-    /** One key space per flow across RULE_FLOW_LOOKUP and RULE_FLOW_PROVIDED. */
+    /** One key space per flow across META_RULE_FLOW_LOOKUP and META_RULE_FLOW_PROVIDED. */
     private static void claimKey(Set<String> keys, String root, RuleFlow flow) {
         if (!keys.add(root)) {
             throw new IllegalArgumentException("TARGET_NAME \"" + root + "\" is already used in " + flow.getFlowCode()
-                    + " (RULE_FLOW_LOOKUP and RULE_FLOW_PROVIDED share one key space).");
+                    + " (META_RULE_FLOW_LOOKUP and META_RULE_FLOW_PROVIDED share one key space).");
         }
     }
 
@@ -266,7 +266,7 @@ public class LookupRegistry {
     private Resolution resolveLookup(RuleFlow flow, RuleFlowLookup row, Class<?> requestClass) {
         if (blank(row.getServiceClass()) || blank(row.getMethodName())) {
             throw new IllegalArgumentException(
-                    "A lookup row needs SERVICE_CLASS and METHOD_NAME (a value the caller passes belongs in RULE_FLOW_PROVIDED).");
+                    "A lookup row needs SERVICE_CLASS and METHOD_NAME (a value the caller passes belongs in META_RULE_FLOW_PROVIDED).");
         }
         String root = checkTargetName(row.getTargetName());
         Class<?> serviceClass = load(row.getServiceClass());

@@ -13,7 +13,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 /**
- * One parameter of a lookup method ({@code DECISION_FLOW_LOOKUP_PARAM}, 4.2.0). A lookup has zero or more of these,
+ * One parameter of a lookup method ({@code META_DECISION_FLOW_LOOKUP_PARAM}, 4.2.0). A lookup has zero or more of these,
  * ordered by {@link #position}; together their {@link #paramType}s are the exact parameter list of the method.
  *
  * <p>How the library fills the argument depends only on {@link #sourceProperty}:</p>
@@ -39,14 +39,14 @@ import jakarta.persistence.UniqueConstraint;
  * @author K M Farhat Snigdah
  */
 @Entity
-@Table(name = "DECISION_FLOW_LOOKUP_PARAM",
-        uniqueConstraints = @UniqueConstraint(name = "UK_DEC_FLOW_LOOKUP_PARAM_POS",
+@Table(name = "META_DECISION_FLOW_LOOKUP_PARAM",
+        uniqueConstraints = @UniqueConstraint(name = "UK_META_DEC_FLOW_LOOKUP_PARAM_POS",
                 columnNames = {"LOOKUP_ID", "PARAM_POSITION"}))
 public class DecisionFlowLookupParam {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "decision_flow_lookup_param_seq")
-    @SequenceGenerator(name = "decision_flow_lookup_param_seq", sequenceName = "DECISION_FLOW_LOOKUP_PARAM_SEQ", allocationSize = 1)
+    @SequenceGenerator(name = "decision_flow_lookup_param_seq", sequenceName = "META_DECISION_FLOW_LOOKUP_PARAM_SEQ", allocationSize = 1)
     private Long id;
 
     /** Owning lookup. The database deletes parameters with their lookup (ON DELETE CASCADE). */

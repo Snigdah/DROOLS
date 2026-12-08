@@ -19,8 +19,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One lookup of a flow ({@code RULE_FLOW_LOOKUP}): {@link #serviceClass} + {@link #methodName} + the ordered
- * {@link #params} (child table {@code RULE_FLOW_LOOKUP_PARAM}, 4.2.0) name a method on a Spring bean of the
+ * One lookup of a flow ({@code META_RULE_FLOW_LOOKUP}): {@link #serviceClass} + {@link #methodName} + the ordered
+ * {@link #params} (child table {@code META_RULE_FLOW_LOOKUP_PARAM}, 4.2.0) name a method on a Spring bean of the
  * consuming service. The library builds every argument from the request (a DTO filled by matching property
  * names, or one request property's value - see {@link RuleFlowLookupParam}), calls the method and stores the
  * result under {@link #targetName} in the context map.
@@ -29,7 +29,7 @@ import java.util.List;
  * column {@code PARAM_DTO}; the 4.2.0 migration moves it to one parameter row (position 1, DTO mode).</p>
  *
  * <p>Values the caller passes itself ({@code execute(request, provided)}) are declared in the separate table
- * {@code RULE_FLOW_PROVIDED} ({@link RuleFlowProvided}) - they have no method.</p>
+ * {@code META_RULE_FLOW_PROVIDED} ({@link RuleFlowProvided}) - they have no method.</p>
  *
  * <p>{@link #targetName} is mandatory and unique per flow, across BOTH tables (checked by the lookup registry;
  * the database enforces it per table): it is the key in the context map and the first segment of every
@@ -38,13 +38,13 @@ import java.util.List;
  * @author K M Farhat Snigdah
  */
 @Entity
-@Table(name = "RULE_FLOW_LOOKUP",
-        uniqueConstraints = @UniqueConstraint(name = "UK_RULE_FLOW_LOOKUP_TARGET", columnNames = {"FLOW_ID", "TARGET_NAME"}))
+@Table(name = "META_RULE_FLOW_LOOKUP",
+        uniqueConstraints = @UniqueConstraint(name = "UK_META_RULE_FLOW_LOOKUP_TARGET", columnNames = {"FLOW_ID", "TARGET_NAME"}))
 public class RuleFlowLookup {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "rule_flow_lookup_seq")
-    @SequenceGenerator(name = "rule_flow_lookup_seq", sequenceName = "RULE_FLOW_LOOKUP_SEQ", allocationSize = 1)
+    @SequenceGenerator(name = "rule_flow_lookup_seq", sequenceName = "META_RULE_FLOW_LOOKUP_SEQ", allocationSize = 1)
     private Long id;
 
     /** Owning flow. A lookup always belongs to exactly one flow. EAGER - small table. */

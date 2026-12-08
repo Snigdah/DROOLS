@@ -5,7 +5,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * DEPOSIT_OPENING - context key {@code depositPolicy}. Scenario: <b>a no-argument method</b> (no
- * DECISION_FLOW_LOOKUP_PARAM rows). Maximum tenure 120 months; a DPS needs at least 12 months.
+ * META_DECISION_FLOW_LOOKUP_PARAM rows). Maximum tenure 120 months; a DPS needs at least 12 months.
  */
 @Service
 public class DepositPolicyLookupService {

@@ -39,13 +39,13 @@ import java.util.List;
  * @author K M Farhat Snigdah
  */
 @Entity
-@Table(name = "RULE_GROUP",
-        uniqueConstraints = @UniqueConstraint(name = "UK_RULE_GROUP", columnNames = {"FLOW_ID", "GROUP_CODE"}))
+@Table(name = "DEFN_RULE_GROUP",
+        uniqueConstraints = @UniqueConstraint(name = "UK_DEFN_RULE_GROUP", columnNames = {"FLOW_ID", "GROUP_CODE"}))
 public class RuleGroup extends ApprovalBaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "rule_group_seq")
-    @SequenceGenerator(name = "rule_group_seq", sequenceName = "RULE_GROUP_SEQ", allocationSize = 1)
+    @SequenceGenerator(name = "rule_group_seq", sequenceName = "DEFN_RULE_GROUP_SEQ", allocationSize = 1)
     private Long id;
 
     /** Owning flow, or NULL for a shared group (COMMON). EAGER - small table, read in bulk. */

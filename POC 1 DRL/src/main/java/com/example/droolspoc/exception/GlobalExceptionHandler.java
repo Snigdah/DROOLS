@@ -59,7 +59,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity.internalServerError().body(body);
     }
 
-    /** Decision engine (4.3.0): no DECISION_FLOW row for the request class. */
+    /** Decision engine (4.3.0): no META_DECISION_FLOW row for the request class. */
     @ExceptionHandler(leads.ruleengine.decision.exception.FlowNotConfiguredException.class)
     public ResponseEntity<Map<String, Object>> handleDecisionFlowNotConfigured(
             leads.ruleengine.decision.exception.FlowNotConfiguredException ex) {

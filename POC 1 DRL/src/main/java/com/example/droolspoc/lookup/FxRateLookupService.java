@@ -9,8 +9,8 @@ import java.math.BigDecimal;
 /**
  * Transfer flow - context key {@code fxRates}.
  *
- * <p>Scenario covered (rule-engine 4.2.0): <b>a lookup method with no parameter</b>. Its RULE_FLOW_LOOKUP row has
- * no RULE_FLOW_LOOKUP_PARAM rows, so the library calls {@code fxRates()} with nothing from the request. A real
+ * <p>Scenario covered (rule-engine 4.2.0): <b>a lookup method with no parameter</b>. Its META_RULE_FLOW_LOOKUP row has
+ * no META_RULE_FLOW_LOOKUP_PARAM rows, so the library calls {@code fxRates()} with nothing from the request. A real
  * service would read a rate table or a treasury API here; the POC reads configuration.</p>
  */
 @Service

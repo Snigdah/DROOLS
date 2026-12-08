@@ -99,7 +99,7 @@ public class RequiredDataResolver {
         for (RuleDefinition rule : ruleRepository.findByActiveTrue()) {
             RuleGroup g = rule.getGroup();
             boolean inFlow = g != null && (g.isShared() || g.getFlow().getId().equals(flowId));
-            if (!inFlow || !RuleDefinition.SOURCE_BUILDER.equals(rule.getSourceType())) {
+            if (!inFlow || rule.getSourceJson() == null) {
                 continue;
             }
             Optional<Set<String>> used = analyzer.fieldsOf(rule);

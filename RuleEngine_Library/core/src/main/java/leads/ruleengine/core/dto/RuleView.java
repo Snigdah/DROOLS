@@ -13,7 +13,6 @@ public record RuleView(
         String groupCode,
         String flowCode,
         String ruleName,
-        String sourceType,
         boolean active,
         Integer version,
         String sourceJson,

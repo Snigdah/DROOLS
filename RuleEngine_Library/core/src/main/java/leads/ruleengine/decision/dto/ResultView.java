@@ -3,7 +3,7 @@ package leads.ruleengine.decision.dto;
 import java.util.List;
 
 /**
- * Read model for one DECISION_FLOW_RESULT row (4.4.1).
+ * Read model for one META_DECISION_FLOW_RESULT row (4.4.1).
  *
  * @param id        row id
  * @param flowCode  owning flow

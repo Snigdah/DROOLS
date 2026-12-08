@@ -1,5 +1,5 @@
 @echo off
-rem Runs one SQL script of this folder against the sentinel Oracle DB:  run_sql.bat 04_upgrade_to_4_0_0.sql
+rem Runs one SQL script of this folder against the sentinel Oracle DB:  run_sql.bat 05_seed_rules.sql
 if "%~1"=="" ( echo usage: run_sql.bat ^<script.sql^> & exit /b 2 )
 set OJDBC=
 for /f "delims=" %%F in ('dir /s /b "%USERPROFILE%\.m2\repository\com\oracle\database\jdbc\ojdbc11\ojdbc11-*.jar" 2^>nul') do set "OJDBC=%%F"

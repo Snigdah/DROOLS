@@ -32,13 +32,13 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Manages stored rules ({@code DECISION_DEFINITION}): save/replace into a group, update by id,
+ * Manages stored rules ({@code DEFN_DECISION_DEFINITION}): save/replace into a group, update by id,
  * deactivate, list, preview.
  *
  * <p><b>A rule lives in a group ROW.</b> A BUILDER rule's DRL is generated with context resolved
  * from that group: the key types from the lookup registry of the group's flow, the agenda-group from the group's code,
  * and a unique-name qualifier ({@code FLOW.GROUP}) so two groups may hold the same display name.
- * Builder rules therefore need a flow group; the shared COMMON group takes hand-written DRL only.</p>
+ * Rules therefore live in flow groups; a shared group (no flow) holds no rules.</p>
  *
  * <p><b>Validate-before-swap:</b> on save the candidate rule is compiled together with the other
  * active rules FIRST. Only if the whole set compiles is the row saved and the rule base reloaded.</p>
@@ -251,7 +251,6 @@ public class DecisionRuleAdminService {
         c.setId(r.getId());
         c.setGroup(r.getGroup());
         c.setRuleName(r.getRuleName());
-        c.setSourceType(r.getSourceType());
         c.setSourceJson(r.getSourceJson());
         c.setDrlText(r.getDrlText());
         c.setVersion(r.getVersion());
@@ -333,7 +332,6 @@ public class DecisionRuleAdminService {
         try {
             DecisionDefinition probe = new DecisionDefinition();
             probe.setRuleName(isBlank(spec.ruleName) ? "preview" : spec.ruleName);
-            probe.setSourceType(DecisionDefinition.SOURCE_BUILDER);
             probe.setDrlText(drl);
             ruleBaseProvider.validate(List.of(probe));
             return new RulePreviewResponse(drl, true, null);
@@ -344,46 +342,30 @@ public class DecisionRuleAdminService {
 
     // ---- internals -----------------------------------------------------------------------
 
-    /** Set all fields on the entity from the request, generating DRL for BUILDER rules. */
+    /** Set all fields on the entity from the request and generate the DRL. */
     private void apply(DecisionDefinition entity, DecisionGroup group, DecisionDefinitionRequest request) {
         entity.setGroup(group);
         entity.setRuleName(request.ruleName());
 
-        String sourceType = request.sourceType() == null
-                ? DecisionDefinition.SOURCE_DRL
-                : request.sourceType().trim().toUpperCase();
-        entity.setSourceType(sourceType);
-
-        if (DecisionDefinition.SOURCE_BUILDER.equals(sourceType)) {
-            if (group.getFlow() == null) {
-                throw new IllegalArgumentException(
-                        "Builder rules must live in a flow group (the shared COMMON group takes DRL only).");
-            }
-            if (isBlank(request.sourceJson())) {
-                throw new IllegalArgumentException("sourceJson is required when sourceType is BUILDER.");
-            }
-            DecisionFlow flow = group.getFlow();
-            String agendaGroup = group.getGroupCode();
-            String qualifier = flow.getFlowCode() + "." + group.getGroupCode();
-            BuilderRuleSpec spec = drlGenerator.parse(request.sourceJson());
-            DecisionFlowResult key = drlGenerator.resultKeyOf(spec, flow.getId(), flow.getFlowCode());
-            entity.setResultId(key.getId());
-            if (entity.getId() == null || entity.isActive()) {
-                checkNoOtherActiveRule(entity);     // 4.5.2: only one ACTIVE rule per result key
-            }
-            entity.setSourceJson(request.sourceJson());
-            entity.setDrlText(drlGenerator.generate(spec, flow.getId(), flow.getFlowCode(),
-                    lookupRegistry.typesFor(flow.getId()), agendaGroup, qualifier));
-        } else {
-            // hand-written DRL is out of scope in 4.0.0: it is stored and compiled, but matches a context class
-            // that is never inserted, so it never fires (logged at startup)
-            if (isBlank(request.drl())) {
-                throw new IllegalArgumentException("drl is required when sourceType is DRL.");
-            }
-            entity.setSourceJson(null);
-            entity.setResultId(null);
-            entity.setDrlText(request.drl());
+        if (group.getFlow() == null) {
+            throw new IllegalArgumentException(
+                    "A rule must live in a flow group: the flow's field catalog resolves its fields.");
         }
+        if (isBlank(request.sourceJson())) {
+            throw new IllegalArgumentException("sourceJson is required.");
+        }
+        DecisionFlow flow = group.getFlow();
+        String agendaGroup = group.getGroupCode();
+        String qualifier = flow.getFlowCode() + "." + group.getGroupCode();
+        BuilderRuleSpec spec = drlGenerator.parse(request.sourceJson());
+        DecisionFlowResult key = drlGenerator.resultKeyOf(spec, flow.getId(), flow.getFlowCode());
+        entity.setResultId(key.getId());
+        if (entity.getId() == null || entity.isActive()) {
+            checkNoOtherActiveRule(entity);     // 4.5.2: only one ACTIVE rule per result key
+        }
+        entity.setSourceJson(request.sourceJson());
+        entity.setDrlText(drlGenerator.generate(spec, flow.getId(), flow.getFlowCode(),
+                lookupRegistry.typesFor(flow.getId()), agendaGroup, qualifier));
 
         // 4.5.2: a new rule starts active; saving an existing rule keeps its on/off state, so an inactive rule (an
         // older version, an alternative for its key) can be edited without switching it on
@@ -423,7 +405,7 @@ public class DecisionRuleAdminService {
      */
     private void refreshBuilderDrl(DecisionDefinition rule) {
         DecisionGroup group = rule.getGroup();
-        if (!DecisionDefinition.SOURCE_BUILDER.equals(rule.getSourceType()) || group == null || group.getFlow() == null
+        if (group == null || group.getFlow() == null
                 || isBlank(rule.getSourceJson())) {
             return;
         }
@@ -438,8 +420,8 @@ public class DecisionRuleAdminService {
         ruleBaseProvider.validate(candidateActiveSet(entity));
         DecisionDefinition saved = ruleRepository.save(entity);
         ruleBaseProvider.reload();
-        log.info("Rule '{}' saved in group {} (type {}, version {}); rule base reloaded.",
-                saved.getRuleName(), saved.getGroup().getId(), saved.getSourceType(), saved.getVersion());
+        log.info("Rule '{}' saved in group {} (version {}); rule base reloaded.",
+                saved.getRuleName(), saved.getGroup().getId(), saved.getVersion());
         return toView(saved);
     }
 
@@ -470,7 +452,7 @@ public class DecisionRuleAdminService {
         DecisionGroup g = r.getGroup();
         DecisionFlow f = g.getFlow();
         return new RuleView(r.getId(), g.getId(), g.getGroupCode(), f == null ? null : f.getFlowCode(),
-                r.getRuleName(), r.getSourceType(), r.isActive(), r.getVersion(), r.getSourceJson(), r.getDrlText(),
+                r.getRuleName(), r.isActive(), r.getVersion(), r.getSourceJson(), r.getDrlText(),
                 r.getResultId());
     }
 

@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Access to stored rules ({@code DECISION_DEFINITION}).
+ * Access to stored rules ({@code DEFN_DECISION_DEFINITION}).
  *
  * @author K M Farhat Snigdah
  */

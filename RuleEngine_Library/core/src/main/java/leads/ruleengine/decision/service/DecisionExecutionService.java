@@ -26,7 +26,7 @@ import java.util.Objects;
  *
  * <p>Per call:</p>
  * <ol>
- *   <li>route - {@code request.getClass().getName()} selects the flow ({@code DECISION_FLOW.REQUEST_CLASS})
+ *   <li>route - {@code request.getClass().getName()} selects the flow ({@code META_DECISION_FLOW.REQUEST_CLASS})
  *       and its active agenda groups; an inactive flow returns every result key as {@code null} without any
  *       lookup;</li>
  *   <li>check the {@code provided} map against the flow's provided rows;</li>
@@ -38,7 +38,7 @@ import java.util.Objects;
  * </ol>
  *
  * <p><b>4.5.0:</b> the result is a read-only {@code Map<String, Object>} with exactly the flow's result keys
- * ({@code DECISION_FLOW_RESULT}, in id order), each value of the Java type of its DATA_TYPE (NUMBER
+ * ({@code META_DECISION_FLOW_RESULT}, in id order), each value of the Java type of its DATA_TYPE (NUMBER
  * {@code BigDecimal}, INTEGER {@code Integer}, LONG {@code Long}, DOUBLE {@code Double}, STRING {@code String},
  * BOOLEAN {@code Boolean}) or {@code null} when no rule gave one. There is no block/allow any more.
  * A new {@link KieSession} is created per call and disposed.</p>

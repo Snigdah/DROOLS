@@ -29,7 +29,7 @@ public class FieldUsageAnalyzer {
 
     /** Field keys the rule reads, or empty if that cannot be proven. */
     public Optional<Set<String>> fieldsOf(RuleDefinition rule) {
-        if (!RuleDefinition.SOURCE_BUILDER.equals(rule.getSourceType())) {
+        if (rule.getSourceJson() == null) {
             return Optional.of(Set.of());
         }
         try {

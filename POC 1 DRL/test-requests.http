@@ -1,4 +1,4 @@
-### Rule-engine POC (rule-engine 4.2.0) - 3 flows, every context built by the library
+### Rule-engine POC (rule-engine 5.0.0) - 3 flows, every context built by the library
 ### Data: db/sentinel-oracle/ scripts (Oracle) or seed.ps1 (API). Base: http://localhost:8080
 ### The same scenarios run in one go, with PASS/FAIL:  powershell -ExecutionPolicy Bypass -File .\seed.ps1 -TestOnly
 
@@ -54,42 +54,42 @@ Content-Type: application/json
 {"userId":"USER-999","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"200001","currency":"BDT","amount":100}
 
 ### T8 USD above per-txn cap -> BLOCKED  Blocked: USD amount above the per-transaction cap
-### 4.2 no-arg lookup fxRates()
+### no-arg lookup fxRates()
 POST http://localhost:8080/api/transactions/validate
 Content-Type: application/json
 
 {"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"200001","currency":"USD","amount":2000,"channel":"ONLINE","country":"BD"}
 
 ### T9 high risk score -> BLOCKED  Blocked: transfer risk score is HIGH
-### 4.2 riskProfile(GetProduct, userId->customerId, channel, amount)
+### riskProfile(GetProduct, userId->customerId, channel, amount)
 POST http://localhost:8080/api/transactions/validate
 Content-Type: application/json
 
 {"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"100001","currency":"BDT","amount":120000,"channel":"AGENT","country":"BD","dailyTxnCount":1}
 
 ### T10 remarks contain 'gift' (LIKE) -> BLOCKED  Blocked: gift transfers need a compliance review
-### 4.5.5 LIKE: remarks contain "gift"
+### LIKE: remarks contain "gift"
 POST http://localhost:8080/api/transactions/validate
 Content-Type: application/json
 
 {"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"200001","currency":"BDT","amount":500,"remarks":"Eid gift for Abba"}
 
 ### T11 'GIFT' - LIKE is case-sensitive -> VALID
-### 4.5.5 LIKE "gift" does not match "GIFT"
+### LIKE "gift" does not match "GIFT"
 POST http://localhost:8080/api/transactions/validate
 Content-Type: application/json
 
 {"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"200001","currency":"BDT","amount":500,"remarks":"EID GIFT"}
 
 ### T12 agent, no invoice (NOT_LIKE) -> BLOCKED  Blocked: agent transfer remarks must contain an invoice number (INV-...)
-### 4.5.5 NOT_LIKE: remarks do not contain "INV-"
+### NOT_LIKE: remarks do not contain "INV-"
 POST http://localhost:8080/api/transactions/validate
 Content-Type: application/json
 
 {"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"200001","currency":"BDT","amount":5000,"channel":"AGENT","country":"BD","remarks":"cash payment"}
 
 ### T13 agent with invoice -> VALID
-### 4.5.5 NOT_LIKE false: "INV-" is there; T6/T9 send no remarks -> null -> NOT_LIKE false too
+### NOT_LIKE false: "INV-" is there; T6/T9 send no remarks -> null -> NOT_LIKE false too
 POST http://localhost:8080/api/transactions/validate
 Content-Type: application/json
 
@@ -126,14 +126,14 @@ Content-Type: application/json
 {"userId":"USER-003","amount":50000,"tenureMonths":12,"purpose":"Personal"}
 
 ### L5 EMI above 200,000 -> BLOCKED  Blocked: monthly installment above 200,000
-### 4.2 emi(amount, tenureMonths): values only
+### emi(amount, tenureMonths): values only
 POST http://localhost:8080/api/loans/validate
 Content-Type: application/json
 
 {"userId":"USER-001","amount":3000000,"tenureMonths":12,"purpose":"Business"}
 
 ### L6 no tenure -> null Integer -> VALID
-### 4.2 tenureMonths null is passed as null; emi() uses 12
+### tenureMonths null is passed as null; emi() uses 12
 POST http://localhost:8080/api/loans/validate
 Content-Type: application/json
 
@@ -177,7 +177,7 @@ Content-Type: application/json
 {"userId":"USER-001","accountNo":"ACC-903","reason":"Customer request"}
 
 ### C6 KYC not verified -> BLOCKED  Blocked: KYC not verified
-### 4.2 overload user(String), value mode
+### overload user(String), value mode
 POST http://localhost:8080/api/account-closures/validate
 Content-Type: application/json
 
@@ -232,5 +232,5 @@ Content-Type: application/json
            {"paramType":"java.lang.String","sourceProperty":"channel"},
            {"paramType":"java.math.BigDecimal","sourceProperty":"amount"}]}
 
-### reload after editing RULE_* / RULE_FLOW_LOOKUP* rows directly in the DB
+### reload after editing META_RULE_* / DEFN_RULE_* / META_RULE_FLOW_LOOKUP* rows directly in the DB
 POST http://localhost:8080/admin/flows/reload

@@ -16,7 +16,7 @@ import type { FlowMeta } from '../data/catalog'
 
 const NEG: Record<string, string> = {
   '>': '<=', '<': '>=', '>=': '<', '<=': '>', '==': '!=', '!=': '==',
-  LIKE: 'NOT_LIKE', NOT_LIKE: 'LIKE',          // 4.5.5
+  LIKE: 'NOT_LIKE', NOT_LIKE: 'LIKE',
 }
 
 /** Escape a string literal the way the library does for LIKE text (backslash, quote, line breaks, tab). */
@@ -50,7 +50,7 @@ export function toJson(spec: BuilderRuleSpec): string {
   return JSON.stringify(cleanSpec(spec), null, 2)
 }
 
-// ---- offline DRL fallback (mirrors RuleDrlGenerator, library 4.2) ----------
+// ---- offline DRL fallback (mirrors RuleDrlGenerator) ----------
 // The rule session's only fact is the context map. Each catalog path becomes a typed read of one
 // key, guarded by a null check:  (this["userLimit"] != null && ((x.UserLimit) this["userLimit"]).limit > 5)
 // and every rule first checks the flow it belongs to:  this["#flow"] == "<flowId>".
@@ -87,8 +87,8 @@ function genNode(node: ConditionNode, fields: FieldCatalogRow[], types: KeyTypes
     return '(' + node.children.map(c => genNode(c, fields, types, negate)).join(joiner) + ')'
   }
   if (isLikeOp(node.operator)) {
-    // 4.5.5 LIKE / NOT_LIKE -> null-safe helper: (this["root"] != null && RuleOps.like(this["root"], "rest", "text"))
-    // 4.5.6 against another field:  RuleOps.likeField(this["a"], "restA", this["b"], "restB")
+    // LIKE / NOT_LIKE -> null-safe helper: (this["root"] != null && RuleOps.like(this["root"], "rest", "text"))
+    // against another field:  RuleOps.likeField(this["a"], "restA", this["b"], "restB")
     const split = (key: string) => {
       const p = (fieldByKey(fields, key)?.drlPath ?? key).trim()
       const dot = p.indexOf('.')
@@ -153,7 +153,7 @@ export function generateDrl(spec: BuilderRuleSpec, flow: FlowMeta, fields: Field
     rules.push(renderRule(`${name} - otherwise`, spec.agendaGroup, salience, flow.id,
       genNode(spec.conditionTree, fields, types, true), spec.otherwise.decision, spec.otherwise.message))
   }
-  // the library imports the LIKE helper only into a rule that uses it (4.5.5)
+  // the library imports the LIKE helper only into a rule that uses it
   const usesLike = rules.some(r => r.includes('RuleOps.'))
   const header = `package ${target.drlPackage};\n\n`
     + (usesLike ? 'import leads.ruleengine.core.context.RuleOps;\n\n' : '')
@@ -192,7 +192,7 @@ export function validateNode(node: ConditionNode, fields: FieldCatalogRow[]): st
     return null
   }
   if (!node.field) return 'Every condition needs a field.'
-  // 4.5.6 type rules, as far as the catalog tells (the library checks the real Java types on save)
+  // type rules, as far as the catalog tells (the library checks the real Java types on save)
   const f = fieldByKey(fields, node.field)
   if (isLikeOp(node.operator) && f?.dataType === 'BOOLEAN') {
     return `${node.operator} works on text, enum and number fields, not on "${f.label}".`

@@ -44,9 +44,9 @@ function LeafRow({
 }) {
   const f = fieldByKey(fields, leaf.field)
   const compareMode = !!leaf.valueField
-  // LIKE / NOT_LIKE (4.5.5): a free text to search for, whatever the field type - or (4.5.6) another field
+  // LIKE / NOT_LIKE: a free text to search for, whatever the field type - or another field
   const likeMode = isLikeOp(leaf.operator)
-  // 4.5.6: the fields that may stand on the right side (same kind; see canCompare / the library's type rules)
+  // the fields that may stand on the right side (same kind; see canCompare / the library's type rules)
   const compareFields = fields.filter(o => canCompare(f, o, leaf.operator))
   return (
     <div className="cond-row">

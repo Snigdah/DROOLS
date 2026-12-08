@@ -26,9 +26,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Turns a Visual Rule Builder spec (SOURCE_JSON) into executable DRL (DRL_TEXT).
  *
  * <p><b>4.0.0 - map context.</b> The rule session's only fact is a {@code java.util.Map} from key
- * (TARGET_NAME of RULE_FLOW_LOOKUP / RULE_FLOW_PROVIDED) to value. Every catalog path is therefore translated into a map read with
+ * (TARGET_NAME of META_RULE_FLOW_LOOKUP / META_RULE_FLOW_PROVIDED) to value. Every catalog path is therefore translated into a map read with
  * a typed cast, using the Java type the lookup registry knows for that key (a lookup method's return type,
- * or RULE_FLOW_PROVIDED.PROVIDED_TYPE):</p>
+ * or META_RULE_FLOW_PROVIDED.PROVIDED_TYPE):</p>
  * <pre>
  *   catalog drlPath  userLimit!.limit
  *   generated        ((com.x.UserLimit) this["userLimit"]).limit
@@ -403,7 +403,7 @@ public class RuleDrlGenerator {
         Class<?> type = ctx.types.get(root);
         if (type == null) {
             throw new RuleCompilationException("Field \"" + fieldKey + "\" reads root \"" + root + "\", but flow "
-                    + ctx.flowCode + " has no RULE_FLOW_LOOKUP or RULE_FLOW_PROVIDED row for it. Add one for this root first.");
+                    + ctx.flowCode + " has no META_RULE_FLOW_LOOKUP or META_RULE_FLOW_PROVIDED row for it. Add one for this root first.");
         }
         return new Path(root, rest, type, checkPath(fieldKey, type, rest));
     }

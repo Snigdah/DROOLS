@@ -1,4 +1,4 @@
-# Decision engine (rule-engine 4.5.0, return-based rules) - one definition of the POC's three decision flows: DECISION_* rows, rules and
+# Decision engine (rule-engine 5.0.0, return-based rules) - one definition of the POC's three decision flows: META_DECISION_* / DEFN_DECISION_* rows, rules and
 # test scenarios. gen_decision.py turns it into the SQL seed, decision-test.ps1 and decision-requests.http, and
 # simulates every scenario against the seed data to check its expected result.
 PKG = 'com.example.droolspoc'
@@ -68,8 +68,8 @@ FIELDS = [
     (DP, 'holder.riskBand.level', 'Holder Risk Band', 'ENUM', 'holder.riskBand!.level', '== !=', 'LOW, HIGH'),
 ]
 
-# ---- 4.5.0 return-based decision rules ------------------------------------------------------------------
-# Every rule computes ONE result key (DECISION_FLOW_RESULT) of its flow: if / else-if branches, then otherwise.
+# ---- return-based decision rules ------------------------------------------------------------------
+# Every rule computes ONE result key (META_DECISION_FLOW_RESULT) of its flow: if / else-if branches, then otherwise.
 def C(f, op, v=None, vf=None):
     d = {"type": "CONDITION", "field": f, "operator": op}
     if vf: d["valueField"] = vf
@@ -101,7 +101,7 @@ RESULTS = [
     (WD, 'remainingWithdrawals', 'INTEGER', 'withdrawals left today (5 a day)'),
     (WD, 'fee', 'NUMBER', 'withdrawal fee'),
     (WD, 'balanceAfter', 'NUMBER', 'account balance after the withdrawal'),
-    (WD, 'terminalType', 'STRING', 'ATM machine / Agent point / Branch counter, from the terminal id (4.5.5 LIKE)'),
+    (WD, 'terminalType', 'STRING', 'ATM machine / Agent point / Branch counter, from the terminal id (LIKE)'),
     (DP, 'approved', 'BOOLEAN', 'the deposit can be opened'),
     (DP, 'reason', 'STRING', 'why it is declined (null when approved)'),
     (DP, 'interestRate', 'DOUBLE', 'rate offered, percent'),
@@ -167,7 +167,7 @@ RULES = [
          LIT(0)),
     rule("Balance after", WD, "COMPLIANCE", "balanceAfter", [],
          OP("-", FLD("account.balance"), FLD("withdrawal.amount"))),
-    # 4.5.5: LIKE = the terminal id contains the text (ATM-02 -> "ATM machine", AGENT-01 -> "Agent point")
+    # LIKE = the terminal id contains the text (ATM-02 -> "ATM machine", AGENT-01 -> "Agent point")
     rule("Terminal type", WD, "LIMITS", "terminalType",
          [B(C("withdrawal.terminalId", "LIKE", "ATM"), LIT("ATM machine")),
           B(C("withdrawal.terminalId", "LIKE", "AGENT"), LIT("Agent point"))],
@@ -208,8 +208,6 @@ RULES = [
          OP("*", FLD("deposit.tenureMonths"), LIT(30))),
 ]
 
-# rows added by D06_decision_like_4_5_5.sql to a database that already has the decision seed (4.5.5 LIKE example)
-NEW_455 = dict(fields=['withdrawal.terminalId'], results=[(WD, 'terminalType')], rules=[(WD, 'Terminal type')])
 
 # ---- business data the scenarios run on (02_seed.sql + D02_decision_business_data.sql) ----
 USERS = {'USER-001': dict(kyc=True, blocked=None, credit=700, name='Ayesha Rahman'),

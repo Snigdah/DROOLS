@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 4.5.2: a result key ({@code DECISION_FLOW_RESULT}) may have several rules, but only ONE of them may be active -
+ * 4.5.2: a result key ({@code META_DECISION_FLOW_RESULT}) may have several rules, but only ONE of them may be active -
  * the others are kept switched off (an older version, an alternative). Two active rules writing one key would make
  * the result depend on firing order, so the library refuses that state everywhere it can arise:
  * <ul>

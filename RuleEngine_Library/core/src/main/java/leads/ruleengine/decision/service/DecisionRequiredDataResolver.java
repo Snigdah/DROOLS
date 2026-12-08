@@ -99,7 +99,7 @@ public class DecisionRequiredDataResolver {
         for (DecisionDefinition rule : ruleRepository.findByActiveTrue()) {
             DecisionGroup g = rule.getGroup();
             boolean inFlow = g != null && (g.isShared() || g.getFlow().getId().equals(flowId));
-            if (!inFlow || !DecisionDefinition.SOURCE_BUILDER.equals(rule.getSourceType())) {
+            if (!inFlow || rule.getSourceJson() == null) {
                 continue;
             }
             Optional<Set<String>> used = analyzer.fieldsOf(rule);

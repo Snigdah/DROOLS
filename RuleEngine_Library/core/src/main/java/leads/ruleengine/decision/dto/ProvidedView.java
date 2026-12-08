@@ -1,7 +1,7 @@
 package leads.ruleengine.decision.dto;
 
 /**
- * Read model for one DECISION_FLOW_PROVIDED row.
+ * Read model for one META_DECISION_FLOW_PROVIDED row.
  *
  * @param id           row id
  * @param flowCode     owning flow

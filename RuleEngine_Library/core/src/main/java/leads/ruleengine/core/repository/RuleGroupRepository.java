@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Access to agenda groups ({@code RULE_GROUP}).
+ * Access to agenda groups ({@code DEFN_RULE_GROUP}).
  *
  * @author K M Farhat Snigdah
  */

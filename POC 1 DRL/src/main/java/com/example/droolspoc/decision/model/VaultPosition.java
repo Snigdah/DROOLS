@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 
 /**
  * Cash available at the terminal the money comes from. Not looked up: {@code CashWithdrawalDecisionService} gets it
- * from {@code VaultService} and passes it as the provided value {@code vault} (DECISION_FLOW_PROVIDED).
+ * from {@code VaultService} and passes it as the provided value {@code vault} (META_DECISION_FLOW_PROVIDED).
  */
 public class VaultPosition {
 

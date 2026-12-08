@@ -1,9 +1,9 @@
 -- =============================================================================
 --  Rule Engine POC - REMOVE everything the decision setup created (Oracle, SENTINEL schema)
 -- =============================================================================
---  Undoes D01 to D05: the eight DECISION_* tables and sequences, the accounts ACC-910..912,
+--  Undoes D01 to D04: the eight decision engine tables and sequences, the accounts ACC-910..912,
 --  the selector row of function 101027 and the approval records of function 101027.
---  The rule engine (RULE_*), the other RE_* rows and Sentinel's own rows are not touched.
+--  The rule engine (META_RULE_* / DEFN_RULE_*), the other RE_* rows and Sentinel's own rows are not touched.
 --  Safe to re-run: missing objects are skipped.
 -- =============================================================================
 
@@ -16,7 +16,7 @@ DELETE FROM TREG_APPROVAL_TABLES
 DELETE FROM TREG_APPROVAL_QUEUE
  WHERE SET_ID IN (SELECT SET_ID FROM TREG_APPROVAL WHERE FUNCTION_ID = 101027);
 DELETE FROM TREG_APPROVAL_DELETE_LOG
- WHERE ROOT_TABLE_NM IN ('DECISION_GROUP', 'DECISION_DEFINITION');
+ WHERE ROOT_TABLE_NM IN ('DEFN_DECISION_GROUP', 'DEFN_DECISION_DEFINITION');
 DELETE FROM TREG_APPROVAL WHERE FUNCTION_ID = 101027;
 
 DELETE FROM META_FUNCTION_SELECTOR_MAP WHERE FUNCTION_ID = 101027;
@@ -25,8 +25,8 @@ COMMIT;
 
 BEGIN
     FOR t IN (SELECT column_value AS name FROM TABLE(sys.odcivarchar2list(
-                  'DECISION_FLOW_PROVIDED', 'DECISION_FLOW_LOOKUP_PARAM', 'DECISION_FLOW_LOOKUP', 'DECISION_DEFINITION',
-                  'DECISION_FLOW_RESULT', 'DECISION_FIELD_CATALOG', 'DECISION_GROUP', 'DECISION_FLOW')))   -- children first (FKs)
+                  'META_DECISION_FLOW_PROVIDED', 'META_DECISION_FLOW_LOOKUP_PARAM', 'META_DECISION_FLOW_LOOKUP', 'DEFN_DECISION_DEFINITION',
+                  'META_DECISION_FLOW_RESULT', 'META_DECISION_FIELD_CATALOG', 'DEFN_DECISION_GROUP', 'META_DECISION_FLOW')))   -- children first (FKs)
     LOOP
         BEGIN
             EXECUTE IMMEDIATE 'DROP TABLE ' || t.name || ' PURGE';
@@ -37,9 +37,9 @@ BEGIN
     END LOOP;
 
     FOR s IN (SELECT column_value AS name FROM TABLE(sys.odcivarchar2list(
-                  'DECISION_FLOW_SEQ', 'DECISION_GROUP_SEQ', 'DECISION_DEFINITION_SEQ', 'DECISION_FIELD_CATALOG_SEQ',
-                  'DECISION_FLOW_LOOKUP_SEQ', 'DECISION_FLOW_LOOKUP_PARAM_SEQ', 'DECISION_FLOW_PROVIDED_SEQ',
-                  'DECISION_FLOW_RESULT_SEQ')))
+                  'META_DECISION_FLOW_SEQ', 'DEFN_DECISION_GROUP_SEQ', 'DEFN_DECISION_DEFINITION_SEQ', 'META_DECISION_FIELD_CATALOG_SEQ',
+                  'META_DECISION_FLOW_LOOKUP_SEQ', 'META_DECISION_FLOW_LOOKUP_PARAM_SEQ', 'META_DECISION_FLOW_PROVIDED_SEQ',
+                  'META_DECISION_FLOW_RESULT_SEQ')))
     LOOP
         BEGIN
             EXECUTE IMMEDIATE 'DROP SEQUENCE ' || s.name;

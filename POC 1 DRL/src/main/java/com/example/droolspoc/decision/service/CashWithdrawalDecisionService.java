@@ -11,7 +11,7 @@ import java.util.Map;
 
 /**
  * Decision flow CASH_WITHDRAWAL: lookups + a provided value. The service asks {@link VaultService} for the
- * terminal's cash and passes it under key {@code vault} (DECISION_FLOW_PROVIDED row, type VaultPosition):
+ * terminal's cash and passes it under key {@code vault} (META_DECISION_FLOW_PROVIDED row, type VaultPosition):
  * <pre>
  *   decisionEngine.execute(request, Map.of("vault", position));
  * </pre>

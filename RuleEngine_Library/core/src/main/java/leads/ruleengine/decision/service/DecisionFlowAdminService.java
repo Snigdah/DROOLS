@@ -37,7 +37,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * CRUD for routing: the flow master ({@code DECISION_FLOW}) and its agenda groups ({@code DECISION_GROUP}).
+ * CRUD for routing: the flow master ({@code META_DECISION_FLOW}) and its agenda groups ({@code DEFN_DECISION_GROUP}).
  *
  * <p><b>Two independent operations</b> on a flow or a group (and on a rule, in {@link DecisionRuleAdminService}):
  * <ul>
@@ -133,7 +133,6 @@ public class DecisionFlowAdminService {
         boolean isNew = flow.getId() == null;
         flow.setFlowCode(req.flowCode());
         flow.setRequestClass(blankToNull(req.requestClass()));
-        flow.setFactType(req.factType());
         flow.setLabel(req.label());
         if (isNew) {
             flow.setActive(true);   // new flows start active; an existing flow keeps its flag
@@ -221,7 +220,7 @@ public class DecisionFlowAdminService {
     }
 
     /**
-     * The result keys a flow declares ({@code DECISION_FLOW_RESULT}), in id order, each with the ACTIVE rule that
+     * The result keys a flow declares ({@code META_DECISION_FLOW_RESULT}), in id order, each with the ACTIVE rule that
      * computes it (4.5.0; {@code ruleId} null = no active rule - the key is free for a new rule, what the Decision
      * Builder offers) and, since 4.5.2, the switched-off rules of the key. Read-only: the rows are seeded by the
      * developer.
@@ -519,8 +518,8 @@ public class DecisionFlowAdminService {
 
         List<DecisionDefinition> regenerated = new ArrayList<>();
         for (DecisionDefinition rule : ruleRepository.findByGroup_IdOrderByRuleNameAsc(g.getId())) {
-            if (!DecisionDefinition.SOURCE_BUILDER.equals(rule.getSourceType()) || g.getFlow() == null) {
-                continue;   // hand-written DRL is left untouched
+            if (g.getFlow() == null || rule.getSourceJson() == null) {
+                continue;
             }
             DecisionDefinition copy = DecisionRuleAdminService.copyOf(rule);
             // only the agenda group changes: an older rule that breaks the 4.5.6 type rules keeps working (no check)
@@ -573,7 +572,7 @@ public class DecisionFlowAdminService {
     }
 
     private static FlowView toView(DecisionFlow f, List<GroupView> groups) {
-        return new FlowView(f.getId(), f.getFlowCode(), f.getRequestClass(), f.getFactType(),
+        return new FlowView(f.getId(), f.getFlowCode(), f.getRequestClass(),
                 f.getLabel(), f.isActive(), groups);
     }
 }

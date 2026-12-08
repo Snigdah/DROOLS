@@ -213,7 +213,7 @@ export default function TestConsole({ rules }: { rules: RuleView[] }) {
                   </div>
                   <div className="field-grid">
                     <Field label="Daily txn count"><input className="input" type="number" placeholder="(not sent)" value={tx.dailyTxnCount ?? ''} onChange={e => editTx({ ...tx, dailyTxnCount: optNum(e.target.value) })} /></Field>
-                    {/* 4.5.5: transaction.remarks is searched by LIKE / NOT_LIKE rules (T10-T13) */}
+                    {/* transaction.remarks is searched by LIKE / NOT_LIKE rules (T10-T13) */}
                     <Field label="Remarks (LIKE / NOT_LIKE)"><input className="input" type="text" placeholder="(not sent)" value={tx.remarks ?? ''} onChange={e => editTx({ ...tx, remarks: e.target.value === '' ? undefined : e.target.value })} /></Field>
                   </div>
                 </>

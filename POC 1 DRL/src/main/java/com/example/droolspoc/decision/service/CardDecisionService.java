@@ -13,7 +13,7 @@ import java.util.Map;
  * (application, user, creditScore, cardOffer, account). Six return-based rules compute the six result keys.
  *
  * <p><b>How to read the result</b> (rule-engine 4.5.x): {@code decisionEngine.execute(..)} returns a
- * {@code Map<String, Object>} with one entry per {@code DECISION_FLOW_RESULT} row of the flow. The map key is
+ * {@code Map<String, Object>} with one entry per {@code META_DECISION_FLOW_RESULT} row of the flow. The map key is
  * the {@code RESULT_KEY}; the value has the Java type of its {@code DATA_TYPE}, or is {@code null} when no rule
  * gave a value. The result keys of CARD_ISSUANCE (seeded by {@code D04_decision_flow_result.sql}):</p>
  * <pre>

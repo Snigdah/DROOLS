@@ -98,7 +98,7 @@ public class DecisionEngineFlowResolver {
             freshFlowToGroups.put(f.getId(), ordered);
         }
 
-        // 4.5.0: each flow's result keys (DECISION_FLOW_RESULT), in id order
+        // 4.5.0: each flow's result keys (META_DECISION_FLOW_RESULT), in id order
         Map<Long, List<String>> freshResultKeys = new HashMap<>();
         resultRepository.findAll().stream()
                 .sorted(Comparator.comparing(DecisionFlowResult::getId))
@@ -120,7 +120,7 @@ public class DecisionEngineFlowResolver {
         Long flowId = requestToFlow.get(requestClass);
         if (flowId == null) {
             throw new FlowNotConfiguredException(
-                    "No flow mapped for request class '" + requestClass + "'. Seed a DECISION_FLOW row with this "
+                    "No flow mapped for request class '" + requestClass + "'. Seed a META_DECISION_FLOW row with this "
                             + "request_class (or POST /admin/decision/flows with requestClass set).");
         }
         return flowId;
@@ -135,7 +135,7 @@ public class DecisionEngineFlowResolver {
         return flowToGroups.getOrDefault(flowId, List.of());
     }
 
-    /** 4.5.0: the flow's result keys (DECISION_FLOW_RESULT), in id order; empty when it declares none. */
+    /** 4.5.0: the flow's result keys (META_DECISION_FLOW_RESULT), in id order; empty when it declares none. */
     public List<String> resultKeysFor(Long flowId) {
         return flowToResultKeys.getOrDefault(flowId, List.of());
     }

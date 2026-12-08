@@ -17,7 +17,7 @@ import java.util.Map;
 
 /**
  * The three decision-engine flows of the POC (rule-engine 4.5.0, {@code decisionEngine.execute}). Each endpoint
- * returns the flow's result map (DECISION_FLOW_RESULT keys, null when no rule gave a value).
+ * returns the flow's result map (META_DECISION_FLOW_RESULT keys, null when no rule gave a value).
  */
 @RestController
 @RequestMapping("/api/decisions")

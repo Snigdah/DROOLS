@@ -26,7 +26,7 @@ public class DecisionFieldUsageAnalyzer {
 
     /** Field keys the rule reads, or empty if that cannot be proven. */
     public Optional<Set<String>> fieldsOf(DecisionDefinition rule) {
-        if (!DecisionDefinition.SOURCE_BUILDER.equals(rule.getSourceType())) {
+        if (rule.getSourceJson() == null) {
             return Optional.of(Set.of());
         }
         try {

@@ -12,7 +12,6 @@ public record FlowView(
         Long id,
         String flowCode,
         String requestClass,
-        String factType,
         String label,
         boolean active,
         List<GroupView> groups) {

@@ -13,7 +13,7 @@ import java.math.BigDecimal;
  * Transfer flow - context key {@code riskProfile}.
  *
  * <p>Scenario covered (rule-engine 4.2.0): <b>one method, four parameters, DTO and single values mixed</b>.
- * The library builds each argument from {@code TransactionRequest}, as the method's RULE_FLOW_LOOKUP_PARAM rows
+ * The library builds each argument from {@code TransactionRequest}, as the method's META_RULE_FLOW_LOOKUP_PARAM rows
  * say:</p>
  * <pre>
  *   POSITION  PARAM_TYPE                                   SOURCE_PROPERTY  argument

@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** DECISION_FLOW_RESULT (4.4.1): data types, their Java types, and the DDL check list. */
+/** META_DECISION_FLOW_RESULT (4.4.1): data types, their Java types, and the DDL check list. */
 class DecisionFlowResultTest {
 
     private static DecisionFlowResult row(String dataType) {
@@ -46,7 +46,7 @@ class DecisionFlowResultTest {
             assertThat(in).isNotNull();
             ddl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
-        Matcher m = Pattern.compile("CK_DEC_FLOW_RESULT_TYPE CHECK \\(DATA_TYPE IN \\(([^)]*)\\)\\)").matcher(ddl);
+        Matcher m = Pattern.compile("CK_META_DEC_FLOW_RESULT_TYPE CHECK \\(DATA_TYPE IN \\(([^)]*)\\)\\)").matcher(ddl);
         assertThat(m.find()).isTrue();
         List<String> inDdl = new ArrayList<>();
         for (String v : m.group(1).split(",")) {

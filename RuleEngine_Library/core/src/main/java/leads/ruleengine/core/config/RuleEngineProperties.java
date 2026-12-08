@@ -20,7 +20,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * </pre>
  *
  * <p>Which lookups build a flow's context is NOT configured here - it lives in the database
- * ({@code RULE_FLOW_LOOKUP}, {@code RULE_FLOW_PROVIDED}), alongside the rest of the routing.</p>
+ * ({@code META_RULE_FLOW_LOOKUP}, {@code META_RULE_FLOW_PROVIDED}), alongside the rest of the routing.</p>
  *
  * @author K M Farhat Snigdah
  */

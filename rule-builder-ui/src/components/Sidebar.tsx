@@ -47,7 +47,7 @@ export default function Sidebar({ collapsed, onToggle }: { collapsed: boolean; o
       <div className="sidebar-foot">
         <div><b>POC 1 · DRL</b></div>
         <div>com.example.droolspoc</div>
-        <div style={{ marginTop: 6 }}>rule-engine 4.5.2 · Drools 10.2</div>
+        <div style={{ marginTop: 6 }}>rule-engine 5.0.0 · Drools 10.2</div>
       </div>
     </aside>
   )

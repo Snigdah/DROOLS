@@ -16,8 +16,8 @@ import java.util.concurrent.Executors;
  * Wires the decision engine ({@code decisionEngine.execute(request)}) into a consuming microservice.
  *
  * <p>The decision engine is a separate copy of the rule engine with its own seven tables
- * ({@code DECISION_FLOW}, {@code DECISION_GROUP}, {@code DECISION_DEFINITION}, {@code DECISION_FIELD_CATALOG},
- * {@code DECISION_FLOW_LOOKUP}, {@code DECISION_FLOW_LOOKUP_PARAM}, {@code DECISION_FLOW_PROVIDED}), its own
+ * ({@code META_DECISION_FLOW}, {@code DEFN_DECISION_GROUP}, {@code DEFN_DECISION_DEFINITION}, {@code META_DECISION_FIELD_CATALOG},
+ * {@code META_DECISION_FLOW_LOOKUP}, {@code META_DECISION_FLOW_LOOKUP_PARAM}, {@code META_DECISION_FLOW_PROVIDED}), its own
  * lookup registry, routing, Drools rule base, admin API ({@code /admin/decision/**}) and maker-checker
  * approval. It shares nothing mutable with the rule engine, so the two run side by side.</p>
  *

@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
-// Decision engine test console (rule-engine 4.5.0): send a request to one of the POC's decision endpoints
+// Decision engine test console: send a request to one of the POC's decision endpoints
 // (/api/decisions/*, decisionEngine.execute) and see the RESULT MAP it returns - every result key of the flow
-// (DECISION_FLOW_RESULT), null when no value was computed. The quick scenarios are the 27 of decision-test.ps1
+// (META_DECISION_FLOW_RESULT), null when no value was computed. The quick scenarios are the 27 of decision-test.ps1
 // (data/decisionScenarios.ts, generated). For each key the console shows the rule that computes it with its live
 // on/off state, which branch gave the value, and the value expected right now: a key whose rule (or group) is
 // off comes back null. "Run all" sends every scenario and compares each map with that expectation
@@ -60,7 +60,7 @@ const groupOn = (flows: FlowMeta[], flowCode: string, code: string) =>
   flows.find(f => f.flowCode === flowCode)?.groups.find(x => x.code === code)?.active !== false
 
 /**
- * rule-engine 4.5.2: another ACTIVE rule (in an active group) that computes the same key as the seeded rule -
+ * another ACTIVE rule (in an active group) that computes the same key as the seeded rule -
  * a key may have several rules, one of them on.
  */
 function replacementOf(rules: RuleView[], flows: FlowMeta[], flowCode: string, k: ResultKeyInfo): RuleView | undefined {

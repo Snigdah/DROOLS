@@ -30,13 +30,13 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Manages stored rules ({@code RULE_DEFINITION}): save/replace into a group, update by id,
+ * Manages stored rules ({@code DEFN_RULE_DEFINITION}): save/replace into a group, update by id,
  * deactivate, list, preview.
  *
  * <p><b>A rule lives in a group ROW.</b> A BUILDER rule's DRL is generated with context resolved
  * from that group: the key types from the lookup registry of the group's flow, the agenda-group from the group's code,
  * and a unique-name qualifier ({@code FLOW.GROUP}) so two groups may hold the same display name.
- * Builder rules therefore need a flow group; the shared COMMON group takes hand-written DRL only.</p>
+ * Rules therefore live in flow groups; a shared group (no flow) holds no rules.</p>
  *
  * <p><b>Validate-before-swap:</b> on save the candidate rule is compiled together with the other
  * active rules FIRST. Only if the whole set compiles is the row saved and the rule base reloaded.</p>
@@ -247,7 +247,6 @@ public class RuleAdminService {
         c.setId(r.getId());
         c.setGroup(r.getGroup());
         c.setRuleName(r.getRuleName());
-        c.setSourceType(r.getSourceType());
         c.setSourceJson(r.getSourceJson());
         c.setDrlText(r.getDrlText());
         c.setVersion(r.getVersion());
@@ -328,7 +327,6 @@ public class RuleAdminService {
         try {
             RuleDefinition probe = new RuleDefinition();
             probe.setRuleName(isBlank(spec.ruleName) ? "preview" : spec.ruleName);
-            probe.setSourceType(RuleDefinition.SOURCE_BUILDER);
             probe.setDrlText(drl);
             ruleBaseProvider.validate(List.of(probe));
             return new RulePreviewResponse(drl, true, null);
@@ -339,39 +337,24 @@ public class RuleAdminService {
 
     // ---- internals -----------------------------------------------------------------------
 
-    /** Set all fields on the entity from the request, generating DRL for BUILDER rules. */
+    /** Set all fields on the entity from the request and generate the DRL. */
     private void apply(RuleDefinition entity, RuleGroup group, RuleDefinitionRequest request) {
         entity.setGroup(group);
         entity.setRuleName(request.ruleName());
 
-        String sourceType = request.sourceType() == null
-                ? RuleDefinition.SOURCE_DRL
-                : request.sourceType().trim().toUpperCase();
-        entity.setSourceType(sourceType);
-
-        if (RuleDefinition.SOURCE_BUILDER.equals(sourceType)) {
-            if (group.getFlow() == null) {
-                throw new IllegalArgumentException(
-                        "Builder rules must live in a flow group (the shared COMMON group takes DRL only).");
-            }
-            if (isBlank(request.sourceJson())) {
-                throw new IllegalArgumentException("sourceJson is required when sourceType is BUILDER.");
-            }
-            RuleFlow flow = group.getFlow();
-            String agendaGroup = group.getGroupCode();
-            String qualifier = flow.getFlowCode() + "." + group.getGroupCode();
-            entity.setSourceJson(request.sourceJson());
-            entity.setDrlText(drlGenerator.fromJson(request.sourceJson(), flow.getId(), flow.getFlowCode(),
-                    lookupRegistry.typesFor(flow.getId()), agendaGroup, qualifier));
-        } else {
-            // hand-written DRL is out of scope in 4.0.0: it is stored and compiled, but matches a context class
-            // that is never inserted, so it never fires (logged at startup)
-            if (isBlank(request.drl())) {
-                throw new IllegalArgumentException("drl is required when sourceType is DRL.");
-            }
-            entity.setSourceJson(null);
-            entity.setDrlText(request.drl());
+        if (group.getFlow() == null) {
+            throw new IllegalArgumentException(
+                    "A rule must live in a flow group: the flow's field catalog resolves its fields.");
         }
+        if (isBlank(request.sourceJson())) {
+            throw new IllegalArgumentException("sourceJson is required.");
+        }
+        RuleFlow flow = group.getFlow();
+        String agendaGroup = group.getGroupCode();
+        String qualifier = flow.getFlowCode() + "." + group.getGroupCode();
+        entity.setSourceJson(request.sourceJson());
+        entity.setDrlText(drlGenerator.fromJson(request.sourceJson(), flow.getId(), flow.getFlowCode(),
+                lookupRegistry.typesFor(flow.getId()), agendaGroup, qualifier));
 
         entity.setActive(true);
         entity.setStatus("ACTIVE");
@@ -388,7 +371,7 @@ public class RuleAdminService {
      */
     private void refreshBuilderDrl(RuleDefinition rule) {
         RuleGroup group = rule.getGroup();
-        if (!RuleDefinition.SOURCE_BUILDER.equals(rule.getSourceType()) || group == null || group.getFlow() == null
+        if (group == null || group.getFlow() == null
                 || isBlank(rule.getSourceJson())) {
             return;
         }
@@ -403,8 +386,8 @@ public class RuleAdminService {
         ruleBaseProvider.validate(candidateActiveSet(entity));
         RuleDefinition saved = ruleRepository.save(entity);
         ruleBaseProvider.reload();
-        log.info("Rule '{}' saved in group {} (type {}, version {}); rule base reloaded.",
-                saved.getRuleName(), saved.getGroup().getId(), saved.getSourceType(), saved.getVersion());
+        log.info("Rule '{}' saved in group {} (version {}); rule base reloaded.",
+                saved.getRuleName(), saved.getGroup().getId(), saved.getVersion());
         return toView(saved);
     }
 
@@ -435,7 +418,7 @@ public class RuleAdminService {
         RuleGroup g = r.getGroup();
         RuleFlow f = g.getFlow();
         return new RuleView(r.getId(), g.getId(), g.getGroupCode(), f == null ? null : f.getFlowCode(),
-                r.getRuleName(), r.getSourceType(), r.isActive(), r.getVersion(), r.getSourceJson(), r.getDrlText());
+                r.getRuleName(), r.isActive(), r.getVersion(), r.getSourceJson(), r.getDrlText());
     }
 
     private static boolean isBlank(String s) {

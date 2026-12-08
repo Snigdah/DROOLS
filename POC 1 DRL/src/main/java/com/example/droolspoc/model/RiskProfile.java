@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 /**
  * Transfer flow - context key {@code riskProfile}. Computed by {@code RiskLookupService.riskProfile(..)}, the
  * POC's example of a lookup method with <b>several parameters that mix DTOs and single values</b>
- * (rule-engine 4.2.0, RULE_FLOW_LOOKUP_PARAM).
+ * (rule-engine 4.2.0, META_RULE_FLOW_LOOKUP_PARAM).
  *
  * <p>Rules read {@code riskProfile.score} (catalog field) - the higher, the riskier.</p>
  */

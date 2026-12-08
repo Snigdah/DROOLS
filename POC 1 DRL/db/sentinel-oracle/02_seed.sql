@@ -6,7 +6,7 @@
 --    2. ONE row in META_FUNCTION_SELECTOR_MAP for function 101022 (the rule engine's
 --       approval function, mapped in Centrino to workflow 40 "ruleEngine")
 --
---  Flows, groups, lookups, fields and rules are NOT seeded here - run 05_seed_4_0_0.sql next.
+--  Flows, groups, lookups, fields and rules are NOT seeded here - run 05_seed_rules.sql next.
 --  Everything inserted here is removed by 99_drop.sql. Plain SQL - runs in a PL/SQL
 --  Developer SQL window or SQL*Plus.
 -- =============================================================================
@@ -42,7 +42,7 @@ INSERT INTO RE_ACCOUNT (ID, ACCOUNT_NO, BALANCE, STATUS) VALUES (RE_ACCOUNT_SEQ.
 INSERT INTO RE_ACCOUNT (ID, ACCOUNT_NO, BALANCE, STATUS) VALUES (RE_ACCOUNT_SEQ.NEXTVAL, 'ACC-903', 0,       'FROZEN');
 
 -- approval behaviour for function 101022:
---   EXECUTE_STATUS = 1            -> final approval applies the change to RULE_* tables
+--   EXECUTE_STATUS = 1            -> final approval applies the change to the DEFN_RULE_* tables
 --   IS_ASYNC_POST_APP_PROCESS = 0 -> no inbox messages (post-approval is also switched
 --                                    off in the rule engine's config)
 INSERT INTO META_FUNCTION_SELECTOR_MAP (FUNCTION_ID, FUNCTION_NAME, SELECTOR, EXECUTE_STATUS, IS_ASYNC_POST_APP_PROCESS)

@@ -30,8 +30,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Manages a flow's context sources at runtime: DECISION_FLOW_LOOKUP (methods the library calls) and
- * DECISION_FLOW_PROVIDED (values the caller passes). The primary path for these rows is the service's seed script;
+ * Manages a flow's context sources at runtime: META_DECISION_FLOW_LOOKUP (methods the library calls) and
+ * META_DECISION_FLOW_PROVIDED (values the caller passes). The primary path for these rows is the service's seed script;
  * this API exists for development and corrections.
  *
  * <ul>
@@ -69,7 +69,7 @@ public class DecisionLookupAdminService {
         this.requiredDataResolver = requiredDataResolver;
     }
 
-    // ---- DECISION_FLOW_LOOKUP ------------------------------------------------------------------
+    // ---- META_DECISION_FLOW_LOOKUP ------------------------------------------------------------------
 
     public List<LookupView> listLookups(String flowCode) {
         DecisionFlow flow = requireFlow(flowCode);
@@ -113,7 +113,7 @@ public class DecisionLookupAdminService {
         log.info("Lookup row {} ('{}') deleted from flow {}.", id, row.getTargetName(), row.getFlow().getFlowCode());
     }
 
-    // ---- DECISION_FLOW_PROVIDED ----------------------------------------------------------------
+    // ---- META_DECISION_FLOW_PROVIDED ----------------------------------------------------------------
 
     public List<ProvidedView> listProvided(String flowCode) {
         DecisionFlow flow = requireFlow(flowCode);
