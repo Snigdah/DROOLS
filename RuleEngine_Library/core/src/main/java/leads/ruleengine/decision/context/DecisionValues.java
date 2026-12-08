@@ -24,7 +24,10 @@ import java.util.concurrent.ConcurrentHashMap;
  *       {@code maxLimit};</li>
  *   <li>{@link #add}, {@link #sub}, {@link #mul}, {@link #div} - arithmetic on numbers as {@code BigDecimal};
  *       division by zero gives {@code null};</li>
- *   <li>{@link #as(Object, String)} - converts the computed value to the result key's DATA_TYPE.</li>
+ *   <li>{@link #as(Object, String)} - converts the computed value to the result key's DATA_TYPE;</li>
+ *   <li>{@link #like(Object, String, String)}, {@link #notLike(Object, String, String)} - the {@code LIKE} /
+ *       {@code NOT_LIKE} condition operators (4.5.5): case-sensitive "contains" / "does not contain", no
+ *       wildcards; both are {@code false} when the field is null.</li>
  * </ul>
  *
  * @author K M Farhat Snigdah
@@ -47,7 +50,12 @@ public final class DecisionValues {
      * may contain {@code !} null-safe markers, which are ignored: every step is null-safe here.
      */
     public static Object read(Map<?, ?> context, String root, String path) {
-        Object value = context == null ? null : context.get(root);
+        return readFrom(context == null ? null : context.get(root), path);
+    }
+
+    /** The value at {@code path} under {@code root} (an empty path gives {@code root}); every step is null-safe. */
+    static Object readFrom(Object root, String path) {
+        Object value = root;
         if (path == null || path.isEmpty()) {
             return value;
         }
@@ -115,6 +123,84 @@ public final class DecisionValues {
         }
         m.setAccessible(true);
         return m;
+    }
+
+    // ---- LIKE / NOT_LIKE (4.5.5) ------------------------------------------------------------
+
+    /**
+     * {@code root.path} contains {@code text}? A generated condition calls it with the context root, e.g.
+     * {@code DecisionValues.like(this["transaction"], "remarks", "gift")}. Case-sensitive, no wildcards; a number is
+     * matched as plain digits ({@code 150000.00} as {@code "150000"}), an enum by its name. {@code false} when the
+     * value (or any step of the path) or {@code text} is null.
+     *
+     * @since 4.5.5
+     */
+    public static boolean like(Object root, String path, String text) {
+        return like(readFrom(root, path), text);
+    }
+
+    /**
+     * {@code root.path} does not contain {@code text}? {@code false} when the value or {@code text} is null, so a
+     * missing value satisfies neither {@code LIKE} nor {@code NOT_LIKE}.
+     *
+     * @since 4.5.5
+     */
+    public static boolean notLike(Object root, String path, String text) {
+        return notLike(readFrom(root, path), text);
+    }
+
+    /**
+     * {@code value} (as text, see {@link #like(Object, String, String)}) contains {@code text}?
+     *
+     * @since 4.5.5
+     */
+    public static boolean like(Object value, String text) {
+        String s = text(value);
+        return s != null && text != null && s.contains(text);
+    }
+
+    /**
+     * {@code value} (as text) does not contain {@code text}? {@code false} when either is null.
+     *
+     * @since 4.5.5
+     */
+    public static boolean notLike(Object value, String text) {
+        String s = text(value);
+        return s != null && text != null && !s.contains(text);
+    }
+
+    /**
+     * Field-to-field LIKE (4.5.6): the text of {@code rootA.pathA} contains the text of {@code rootB.pathB}?
+     * {@code false} when either value is null or the right one is empty (an empty text counts as missing data).
+     *
+     * @since 4.5.6
+     */
+    public static boolean likeField(Object rootA, String pathA, Object rootB, String pathB) {
+        String a = text(readFrom(rootA, pathA));
+        String b = text(readFrom(rootB, pathB));
+        return a != null && b != null && !b.isEmpty() && a.contains(b);
+    }
+
+    /**
+     * Field-to-field NOT_LIKE (4.5.6); {@code false} when either value is null or the right one is empty.
+     *
+     * @since 4.5.6
+     */
+    public static boolean notLikeField(Object rootA, String pathA, Object rootB, String pathB) {
+        String a = text(readFrom(rootA, pathA));
+        String b = text(readFrom(rootB, pathB));
+        return a != null && b != null && !b.isEmpty() && !a.contains(b);
+    }
+
+    /** A value as text for LIKE: an enum its name, a number plain digits without trailing zeros, else toString. */
+    static String text(Object v) {
+        if (v == null) {
+            return null;
+        }
+        if (v instanceof CharSequence cs) {
+            return cs.toString();
+        }
+        return (String) as(v, "STRING");
     }
 
     // ---- numbers -----------------------------------------------------------------------------

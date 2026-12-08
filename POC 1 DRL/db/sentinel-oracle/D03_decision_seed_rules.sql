@@ -5,8 +5,8 @@
 --  Run on EMPTY DECISION_* tables, after D01_decision_create.sql and D02_decision_business_data.sql
 --  (decision_setup.bat runs D01 to D05).
 --
---  Three decision flows, 10 groups, 17 lookups with their parameter rows, 1 provided value(s), 25 catalog
---  fields and 18 return-based rules (4.5.0): every rule computes ONE result key of its flow
+--  Three decision flows, 10 groups, 17 lookups with their parameter rows, 1 provided value(s), 26 catalog
+--  fields and 19 return-based rules (4.5.0): every rule computes ONE result key of its flow
 --  (DECISION_FLOW_RESULT, seeded by D04). RESULT_ID is left empty here: the library fills it from each rule's
 --  resultKey at startup.
 --
@@ -105,6 +105,7 @@ INSERT INTO DECISION_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DR
 INSERT INTO DECISION_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES (DECISION_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM DECISION_FLOW WHERE FLOW_CODE = 'CASH_WITHDRAWAL'), 'usage.countToday', 'Withdrawals Today', 'NUMBER', 'usage.countToday', '> < >= <= ==', NULL);
 INSERT INTO DECISION_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES (DECISION_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM DECISION_FLOW WHERE FLOW_CODE = 'CASH_WITHDRAWAL'), 'vault.available', 'Terminal Cash Available', 'NUMBER', 'vault.available', '> < >= <=', NULL);
 INSERT INTO DECISION_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES (DECISION_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM DECISION_FLOW WHERE FLOW_CODE = 'CASH_WITHDRAWAL'), 'userBlock.blocked', 'User Blocked', 'BOOLEAN', 'userBlock.blocked', '==', 'Yes (true), No (false)');
+INSERT INTO DECISION_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES (DECISION_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM DECISION_FLOW WHERE FLOW_CODE = 'CASH_WITHDRAWAL'), 'withdrawal.terminalId', 'Terminal ID', 'STRING', 'withdrawal.terminalId', '== != LIKE NOT_LIKE', NULL);
 INSERT INTO DECISION_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES (DECISION_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM DECISION_FLOW WHERE FLOW_CODE = 'DEPOSIT_OPENING'), 'deposit.amount', 'Deposit Amount', 'NUMBER', 'deposit.amount', '> < >= <=', NULL);
 INSERT INTO DECISION_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES (DECISION_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM DECISION_FLOW WHERE FLOW_CODE = 'DEPOSIT_OPENING'), 'deposit.tenureMonths', 'Tenure (months)', 'NUMBER', 'deposit.tenureMonths', '> < >= <=', NULL);
 INSERT INTO DECISION_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES (DECISION_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM DECISION_FLOW WHERE FLOW_CODE = 'DEPOSIT_OPENING'), 'deposit.depositType', 'Deposit Type', 'STRING', 'deposit.depositType', '== !=', NULL);
@@ -176,6 +177,11 @@ VALUES (DECISION_DEFINITION_SEQ.NEXTVAL, (SELECT g.ID FROM DECISION_GROUP g JOIN
 INSERT INTO DECISION_DEFINITION (ID, GROUP_ID, RULE_NAME, SOURCE_TYPE, SOURCE_JSON, DRL_TEXT, VERSION_NO, STATUS, ACTIVE, CREATED_BY, UPDATED_AT, RECORD_DT)
 VALUES (DECISION_DEFINITION_SEQ.NEXTVAL, (SELECT g.ID FROM DECISION_GROUP g JOIN DECISION_FLOW f ON f.ID = g.FLOW_ID WHERE f.FLOW_CODE = 'CASH_WITHDRAWAL' AND g.GROUP_CODE = 'COMPLIANCE'), 'Balance after', 'BUILDER',
   TO_CLOB('{"ruleName":"Balance after","flow":"CASH_WITHDRAWAL","agendaGroup":"COMPLIANCE","resultKey":"balanceAfter","branches":[],"otherwise":{"type":"OP","op":"-","left":{"type":"FIELD","field":"account.balance"},"right":{"type":"FIELD","field":"withdrawal.amount"}}}'),
+  TO_CLOB('// regenerated from SOURCE_JSON at startup'), 1, 'ACTIVE', 1, 'seed', SYSTIMESTAMP, SYSTIMESTAMP);
+-- CASH_WITHDRAWAL.LIMITS: Terminal type -> terminalType
+INSERT INTO DECISION_DEFINITION (ID, GROUP_ID, RULE_NAME, SOURCE_TYPE, SOURCE_JSON, DRL_TEXT, VERSION_NO, STATUS, ACTIVE, CREATED_BY, UPDATED_AT, RECORD_DT)
+VALUES (DECISION_DEFINITION_SEQ.NEXTVAL, (SELECT g.ID FROM DECISION_GROUP g JOIN DECISION_FLOW f ON f.ID = g.FLOW_ID WHERE f.FLOW_CODE = 'CASH_WITHDRAWAL' AND g.GROUP_CODE = 'LIMITS'), 'Terminal type', 'BUILDER',
+  TO_CLOB('{"ruleName":"Terminal type","flow":"CASH_WITHDRAWAL","agendaGroup":"LIMITS","resultKey":"terminalType","branches":[{"when":{"type":"CONDITION","field":"withdrawal.terminalId","operator":"LIKE","value":"ATM"},"value":{"type":"LITERAL","value":"ATM machine"}},{"when":{"type":"CONDITION","field":"withdrawal.terminalId","operator":"LIKE","value":"AGENT"},"value":{"type":"LITERAL","value":"Agent point"}}],"otherwise":{"type":"LITERAL","value":"Branch counter"}}'),
   TO_CLOB('// regenerated from SOURCE_JSON at startup'), 1, 'ACTIVE', 1, 'seed', SYSTIMESTAMP, SYSTIMESTAMP);
 -- DEPOSIT_OPENING.SECURITY: Deposit approved -> approved
 INSERT INTO DECISION_DEFINITION (ID, GROUP_ID, RULE_NAME, SOURCE_TYPE, SOURCE_JSON, DRL_TEXT, VERSION_NO, STATUS, ACTIVE, CREATED_BY, UPDATED_AT, RECORD_DT)

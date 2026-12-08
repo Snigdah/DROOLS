@@ -1,5 +1,6 @@
 package leads.ruleengine.core.service;
 
+import leads.ruleengine.core.exception.RuleTypeException;
 import leads.ruleengine.core.lookup.LookupRegistry;
 import leads.ruleengine.core.model.RuleDefinition;
 import leads.ruleengine.core.model.RuleFlow;
@@ -26,6 +27,8 @@ import java.util.List;
  *   <li>An <b>active</b> builder rule that cannot be generated (for example its root has no lookup row)
  *       stops startup, with every such rule listed.</li>
  *   <li>An inactive one is logged and left unchanged; activating it later regenerates it.</li>
+ *   <li>4.5.6: a rule that only breaks the new type rules ({@code RuleTypeException}) is NOT a failure: it is logged
+ *       as a WARN and generated as before, so upgrading the library never stops a service.</li>
  *   <li>Hand-written DRL rules are out of scope in 4.0.0: they are never changed, and an active one logs a
  *       WARN because it matches a context class that is never inserted, so it never fires.</li>
  * </ul>
@@ -96,9 +99,25 @@ public class BuilderDrlUpgrader {
         }
     }
 
+    /**
+     * 4.5.6: a stored rule that breaks the new type rules ({@link RuleTypeException}) does NOT stop startup: it is
+     * logged as a WARN and generated as before (without the type check) - the DRL is the same, so nothing is
+     * rewritten. Saving or switching on that rule later needs the types fixed (HTTP 400 with the same message).
+     */
     private String generate(RuleDefinition rule, RuleGroup group, RuleFlow flow) {
+        try {
+            return generate(rule, group, flow, true);
+        } catch (RuleTypeException e) {
+            log.warn("Rule {} ('{}', {}.{}) breaks the 4.5.6 type rules and is kept as it is: {} "
+                            + "Fix the rule in the builder - saving it again needs matching types.",
+                    rule.getId(), rule.getRuleName(), flow.getFlowCode(), group.getGroupCode(), e.getMessage());
+            return generate(rule, group, flow, false);
+        }
+    }
+
+    private String generate(RuleDefinition rule, RuleGroup group, RuleFlow flow, boolean checkTypes) {
         return drlGenerator.fromJson(rule.getSourceJson(), flow.getId(), flow.getFlowCode(),
                 lookupRegistry.typesFor(flow.getId()), group.getGroupCode(),
-                flow.getFlowCode() + "." + group.getGroupCode());
+                flow.getFlowCode() + "." + group.getGroupCode(), checkTypes);
     }
 }

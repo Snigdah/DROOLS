@@ -62,56 +62,56 @@ Content-Type: application/json
 
 ################## CASH_WITHDRAWAL  (CashWithdrawalDecisionService -> decisionEngine.execute(request, Map.of("vault", position))) ##################
 
-### W1 normal ATM withdrawal -> {"approved":true,"reason":null,"maxAmount":20000,"remainingWithdrawals":5,"fee":0,"balanceAfter":245000}
+### W1 normal ATM withdrawal -> {"approved":true,"reason":null,"maxAmount":20000,"remainingWithdrawals":5,"fee":0,"balanceAfter":245000,"terminalType":"ATM machine"}
 ### every key set; balanceAfter = balance - amount (OP)
 POST http://localhost:8080/api/decisions/cash-withdrawal
 Content-Type: application/json
 
 {"userId":"USER-001","accountNo":"ACC-910","amount":5000,"channel":"ATM","terminalId":"ATM-02"}
 
-### W2 blocked user -> {"approved":false,"reason":"User is blocked","maxAmount":20000,"remainingWithdrawals":5,"fee":0,"balanceAfter":245000}
+### W2 blocked user -> {"approved":false,"reason":"User is blocked","maxAmount":20000,"remainingWithdrawals":5,"fee":0,"balanceAfter":245000,"terminalType":"ATM machine"}
 ### first branch: approved false; userBlock lookup (null for everyone else)
 POST http://localhost:8080/api/decisions/cash-withdrawal
 Content-Type: application/json
 
 {"userId":"USER-002","accountNo":"ACC-910","amount":5000,"channel":"ATM","terminalId":"ATM-02"}
 
-### W3 above ATM limit -> {"approved":false,"reason":"Amount is above the channel limit","maxAmount":20000,"remainingWithdrawals":5,"fee":0,"balanceAfter":225000}
+### W3 above ATM limit -> {"approved":false,"reason":"Amount is above the channel limit","maxAmount":20000,"remainingWithdrawals":5,"fee":0,"balanceAfter":225000,"terminalType":"ATM machine"}
 ### value-mode lookup limit(channel); maxAmount = channel limit
 POST http://localhost:8080/api/decisions/cash-withdrawal
 Content-Type: application/json
 
 {"userId":"USER-001","accountNo":"ACC-910","amount":25000,"channel":"ATM","terminalId":"ATM-02"}
 
-### W4 insufficient balance -> {"approved":false,"reason":"Insufficient balance","maxAmount":1500,"remainingWithdrawals":5,"fee":0,"balanceAfter":-3500}
+### W4 insufficient balance -> {"approved":false,"reason":"Insufficient balance","maxAmount":1500,"remainingWithdrawals":5,"fee":0,"balanceAfter":-3500,"terminalType":"Branch counter"}
 ### maxAmount = balance (otherwise); balanceAfter negative
 POST http://localhost:8080/api/decisions/cash-withdrawal
 Content-Type: application/json
 
 {"userId":"USER-001","accountNo":"ACC-901","amount":5000,"channel":"BRANCH","terminalId":"BRANCH-01"}
 
-### W5 daily count reached -> {"approved":false,"reason":"Daily withdrawal count reached","maxAmount":20000,"remainingWithdrawals":0,"fee":15,"balanceAfter":249000}
+### W5 daily count reached -> {"approved":false,"reason":"Daily withdrawal count reached","maxAmount":20000,"remainingWithdrawals":0,"fee":15,"balanceAfter":249000,"terminalType":"ATM machine"}
 ### remainingWithdrawals = 5 - 5 = 0 (INTEGER); ATM fee 15
 POST http://localhost:8080/api/decisions/cash-withdrawal
 Content-Type: application/json
 
 {"userId":"USER-004","accountNo":"ACC-910","amount":1000,"channel":"ATM","terminalId":"ATM-02"}
 
-### W6 terminal short of cash -> {"approved":false,"reason":"Terminal does not have enough cash","maxAmount":20000,"remainingWithdrawals":5,"fee":0,"balanceAfter":235000}
+### W6 terminal short of cash -> {"approved":false,"reason":"Terminal does not have enough cash","maxAmount":20000,"remainingWithdrawals":5,"fee":0,"balanceAfter":235000,"terminalType":"ATM machine"}
 ### PROVIDED value vault (execute(request, Map))
 POST http://localhost:8080/api/decisions/cash-withdrawal
 Content-Type: application/json
 
 {"userId":"USER-001","accountNo":"ACC-910","amount":15000,"channel":"ATM","terminalId":"ATM-01"}
 
-### W7 large cash at agent -> {"approved":false,"reason":"Amount is above the channel limit","maxAmount":50000,"remainingWithdrawals":5,"fee":6000,"balanceAfter":3800000}
+### W7 large cash at agent -> {"approved":false,"reason":"Amount is above the channel limit","maxAmount":50000,"remainingWithdrawals":5,"fee":6000,"balanceAfter":3800000,"terminalType":"Agent point"}
 ### agent fee = amount * 0.005 (OP with a decimal literal)
 POST http://localhost:8080/api/decisions/cash-withdrawal
 Content-Type: application/json
 
 {"userId":"USER-001","accountNo":"ACC-911","amount":1200000,"channel":"AGENT","terminalId":"AGENT-01"}
 
-### W8 no credit record, still answered -> {"approved":true,"reason":null,"maxAmount":20000,"remainingWithdrawals":5,"fee":0,"balanceAfter":249000}
+### W8 no credit record, still answered -> {"approved":true,"reason":null,"maxAmount":20000,"remainingWithdrawals":5,"fee":0,"balanceAfter":249000,"terminalType":"ATM machine"}
 ### customer lookup is skipped (no rule reads it), so its 422 never happens
 POST http://localhost:8080/api/decisions/cash-withdrawal
 Content-Type: application/json

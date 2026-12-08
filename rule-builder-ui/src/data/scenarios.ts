@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------------------
-// The POC's test scenarios - the same 22 as seed.ps1 / test-requests.http in "POC 1 DRL"
+// The POC's test scenarios - the same 26 as seed.ps1 / test-requests.http in "POC 1 DRL"
 // (generated from POC 1 DRL/tools/seedgen/data.py and the seed business data).
 //
 // blockers = every seeded rule whose conditions match the scenario, in firing order
@@ -86,6 +86,26 @@ export const SCENARIOS: Scenario[] = [
       { group: "TRANSFER", rule: "Block over-limit debit-restricted BDT transaction", salience: 10, message: "Blocked: amount exceeds limit on a debit-restricted BDT account" },
       { group: "VELOCITY", rule: "Block high-risk transfer", salience: 30, message: "Blocked: transfer risk score is HIGH" },
     ] },
+  { id: "T10", label: "remarks contain 'gift' (LIKE)", flow: "transfer", flowCode: "TRANSFER_TRANSACTION", expect: "Blocked: gift transfers need a compliance review",
+    note: "4.5.5 LIKE: remarks contain \"gift\"",
+    body: {"userId": "USER-001", "transactionMode": "ONLINE", "debitCredit": "D", "sourceAccount": "200001", "currency": "BDT", "amount": 500, "remarks": "Eid gift for Abba"},
+    blockers: [
+      { group: "COMPLIANCE", rule: "Block gift transfer", salience: 15, message: "Blocked: gift transfers need a compliance review" },
+    ] },
+  { id: "T11", label: "'GIFT' - LIKE is case-sensitive", flow: "transfer", flowCode: "TRANSFER_TRANSACTION", expect: "VALID",
+    note: "4.5.5 LIKE \"gift\" does not match \"GIFT\"",
+    body: {"userId": "USER-001", "transactionMode": "ONLINE", "debitCredit": "D", "sourceAccount": "200001", "currency": "BDT", "amount": 500, "remarks": "EID GIFT"},
+    blockers: [] },
+  { id: "T12", label: "agent, no invoice (NOT_LIKE)", flow: "transfer", flowCode: "TRANSFER_TRANSACTION", expect: "Blocked: agent transfer remarks must contain an invoice number (INV-...)",
+    note: "4.5.5 NOT_LIKE: remarks do not contain \"INV-\"",
+    body: {"userId": "USER-001", "transactionMode": "ONLINE", "debitCredit": "D", "sourceAccount": "200001", "currency": "BDT", "amount": 5000, "channel": "AGENT", "country": "BD", "remarks": "cash payment"},
+    blockers: [
+      { group: "COMPLIANCE", rule: "Agent transfer needs an invoice number", salience: 10, message: "Blocked: agent transfer remarks must contain an invoice number (INV-...)" },
+    ] },
+  { id: "T13", label: "agent with invoice", flow: "transfer", flowCode: "TRANSFER_TRANSACTION", expect: "VALID",
+    note: "4.5.5 NOT_LIKE false: \"INV-\" is there; T6/T9 send no remarks -> null -> NOT_LIKE false too",
+    body: {"userId": "USER-001", "transactionMode": "ONLINE", "debitCredit": "D", "sourceAccount": "200001", "currency": "BDT", "amount": 5000, "channel": "AGENT", "country": "BD", "remarks": "INV-2026-0042 shop"},
+    blockers: [] },
   { id: "L1", label: "credit score below 600", flow: "loan", flowCode: "LOAN_APPLICATION", expect: "Blocked: credit score below 600",
     note: "customer lookup",
     body: {"userId": "USER-004", "amount": 50000, "tenureMonths": 12, "purpose": "Personal"},

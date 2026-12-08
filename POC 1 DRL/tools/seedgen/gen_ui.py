@@ -17,7 +17,8 @@ def ctx(path,b):
         score=(40 if ch=='AGENT' else 20 if ch=='ONLINE' else 0)+(30 if DRRES.get(b['sourceAccount'])==1 else 0)+(30 if amt>=100000 else 0)
         return {'transaction.amount':amt,'transaction.currency':b['currency'],'transaction.channel':ch,'transaction.country':b.get('country'),
                 'transaction.dailyTxnCount':b.get('dailyTxnCount'),'product.drRes':DRRES[b['sourceAccount']],'userLimit.limit':D(10000),
-                'user.kycVerified':usr['kyc'],'userBlock.blocked':usr['blocked'],'riskProfile.score':score,'fxRates.usdCapPerTxn':D(1000)}
+                'user.kycVerified':usr['kyc'],'userBlock.blocked':usr['blocked'],'riskProfile.score':score,'fxRates.usdCapPerTxn':D(1000),
+                'transaction.remarks':b.get('remarks')}
     if path.endswith('loans/validate'):
         if not usr or usr['credit'] is None: return None
         amt=D(str(b['amount'])); m=b.get('tenureMonths') or 12
@@ -30,6 +31,9 @@ def leaf(c,cx):
     l=cx.get(c['field'])
     r=cx.get(c['valueField']) if 'valueField' in c else c['value']
     if l is None or r is None: return False
+    if c['operator'] in ('LIKE','NOT_LIKE'):          # 4.5.5: contains / does not contain, case-sensitive
+        t=str(l) if not isinstance(l,D) else format(l.normalize(),'f')
+        return (str(r) in t) == (c['operator']=='LIKE')
     if isinstance(l,D) or isinstance(l,int) and not isinstance(l,bool): l=D(str(l)); r=D(str(r)) if not isinstance(r,str) else r
     op=c['operator']
     return {'==':l==r,'!=':l!=r,'>':l>r,'<':l<r,'>=':l>=r,'<=':l<=r}[op]
@@ -55,8 +59,8 @@ for i,l,p,b,m,n in SCEN:
 
 F={'TRANSFER_TRANSACTION':'transfer','LOAN_APPLICATION':'loan','ACCOUNT_CLOSURE':'closure'}
 def ts(o): return json.dumps(o, ensure_ascii=False)
-HEAD='// -----------------------------------------------------------------------------\n// The POC\'s test scenarios - the same 22 as seed.ps1 / test-requests.http in "POC 1 DRL"\n// (generated from POC 1 DRL/tools/seedgen/data.py and the seed business data).\n//\n// blockers = every seeded rule whose conditions match the scenario, in firing order\n// (group order of the flow, then higher salience first). Each one writes its message; the LAST\n// active one decides the final message. Switch ALL of them off and the request passes.\n// A 422 scenario fails in a lookup before any rule runs - switching rules off does not change it.\n// -----------------------------------------------------------------------------\n\nexport type FlowKey = \'transfer\' | \'loan\' | \'closure\'\n\nexport interface Blocker {\n  group: string\n  rule: string\n  salience: number\n  message: string\n}\n\nexport interface Scenario {\n  id: string\n  label: string\n  flow: FlowKey\n  flowCode: string\n  /** VALID, HTTP 422, or the exact block message with every seeded rule active */\n  expect: string\n  /** what the scenario demonstrates */\n  note: string\n  body: Record<string, unknown>\n  blockers: Blocker[]\n}\n\nexport const SCENARIOS: Scenario[] = ['
-lines=[HEAD]
+HEAD='// -----------------------------------------------------------------------------\n// The POC\'s test scenarios - the same %d as seed.ps1 / test-requests.http in "POC 1 DRL"\n// (generated from POC 1 DRL/tools/seedgen/data.py and the seed business data).\n//\n// blockers = every seeded rule whose conditions match the scenario, in firing order\n// (group order of the flow, then higher salience first). Each one writes its message; the LAST\n// active one decides the final message. Switch ALL of them off and the request passes.\n// A 422 scenario fails in a lookup before any rule runs - switching rules off does not change it.\n// -----------------------------------------------------------------------------\n\nexport type FlowKey = \'transfer\' | \'loan\' | \'closure\'\n\nexport interface Blocker {\n  group: string\n  rule: string\n  salience: number\n  message: string\n}\n\nexport interface Scenario {\n  id: string\n  label: string\n  flow: FlowKey\n  flowCode: string\n  /** VALID, HTTP 422, or the exact block message with every seeded rule active */\n  expect: string\n  /** what the scenario demonstrates */\n  note: string\n  body: Record<string, unknown>\n  blockers: Blocker[]\n}\n\nexport const SCENARIOS: Scenario[] = ['
+lines=[HEAD.replace('%d', str(len(out)))]
 for s in out:
     bl=''.join('\n      { group: %s, rule: %s, salience: %d, message: %s },' % (ts(b['group']),ts(b['rule']),b['salience'],ts(b['message'])) for b in s['blockers'])
     lines.append('  { id: %s, label: %s, flow: %s, flowCode: %s, expect: %s,\n    note: %s,\n    body: %s,\n    blockers: [%s] },' % (

@@ -523,8 +523,9 @@ public class DecisionFlowAdminService {
                 continue;   // hand-written DRL is left untouched
             }
             DecisionDefinition copy = DecisionRuleAdminService.copyOf(rule);
+            // only the agenda group changes: an older rule that breaks the 4.5.6 type rules keeps working (no check)
             copy.setDrlText(drlGenerator.fromJson(rule.getSourceJson(), g.getFlow().getId(), g.getFlow().getFlowCode(),
-                    lookupRegistry.typesFor(g.getFlow().getId()), code, g.getFlow().getFlowCode() + "." + code));
+                    lookupRegistry.typesFor(g.getFlow().getId()), code, g.getFlow().getFlowCode() + "." + code, false));
             copy.setVersion(rule.getVersion() == null ? 1 : rule.getVersion() + 1);
             copy.setUpdatedAt(LocalDateTime.now());
             regenerated.add(copy);

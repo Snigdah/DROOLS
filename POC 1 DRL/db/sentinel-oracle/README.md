@@ -43,7 +43,7 @@ run_sql.bat 05_seed_rules.sql
 ```
 
 Restart the app after any script (or call `POST /admin/flows/reload`), then run
-`powershell -ExecutionPolicy Bypass -File ..\..\seed.ps1 -TestOnly` — it should end with `22 passed, 0 failed`.
+`powershell -ExecutionPolicy Bypass -File ..\..\seed.ps1 -TestOnly` — it should end with `26 passed, 0 failed`.
 
 ## Scripts
 
@@ -51,9 +51,11 @@ Restart the app after any script (or call `POST /admin/flows/reload`), then run
 |---|---|
 | `01_create.sql` | Fresh install: creates the 7 rule tables (incl. `RULE_FLOW_LOOKUP_PARAM`), the `RE_*` business tables and their sequences. Aborts if any name already exists. |
 | `02_seed.sql` | Business rows for the `RE_*` tables (users, limits, products, customers, accounts) + one `META_FUNCTION_SELECTOR_MAP` row (101022). |
-| `05_seed_rules.sql` | The full rule set on empty rule tables: 3 flows, 9 groups, 14 lookups with their parameter rows, 1 provided value, 17 catalog fields, 19 builder rules. |
+| `05_seed_rules.sql` | The full rule set on empty rule tables: 3 flows, 9 groups, 14 lookups with their parameter rows, 1 provided value, 18 catalog fields, 21 builder rules (incl. the 4.5.5 LIKE example). |
 | `07_upgrade_to_4_2_0.sql` | 4.1 → 4.2 schema: creates `RULE_FLOW_LOOKUP_PARAM`, turns every lookup's `PARAM_DTO` into one parameter row, drops `PARAM_DTO`. Existing lookups behave as before. |
 | `08_seed_4_2_0_additions.sql` | Adds the 4.2 scenarios to an existing 4.1 rule set: `riskProfile`, `fxRates`, `emi` lookups, closure `user` switched to `user(String)`, 3 fields, 3 rules. |
+| `09_seed_4_5_5_like.sql` | 4.5.5 LIKE / NOT_LIKE example on an existing seed: field `transaction.remarks` (`== != LIKE NOT_LIKE`) and rules "Block gift transfer", "Agent transfer needs an invoice number". Only adds what is missing (safe to re-run). Needs the POC on rule-engine 4.5.5. |
+| `D06_decision_like_4_5_5.sql` | 4.5.5 LIKE example on an existing decision seed: field `withdrawal.terminalId`, result key `terminalType`, rule "Terminal type". Safe to re-run. |
 | `90_clear_rules.sql` | Deletes all `RULE_*` rows (and rule-engine approval rows, function 101022). Tables and `RE_*` data stay. |
 | `99_drop.sql` | Removes everything the POC created (tables, sequences, backups, approval rows of function 101022). |
 | `run_sql.bat` + `RunSql.java` | Runs one script from CMD. |

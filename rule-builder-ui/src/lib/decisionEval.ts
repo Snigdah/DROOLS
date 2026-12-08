@@ -5,6 +5,7 @@
 //   - a condition on a missing (null) value is false (the null guard)
 //   - the first branch whose condition holds gives the value, else `otherwise`, else null
 //   - null operand or division by zero -> null; INTEGER / LONG are rounded HALF_UP
+//   - 4.5.5 LIKE / NOT_LIKE: case-sensitive contains / does not contain; a number is searched as plain digits
 // -----------------------------------------------------------------------------
 import type { ConditionNode, DecisionRuleSpec, FieldCatalogRow, ValueNode } from '../api/ruleEngineApi'
 import { isGroup } from '../api/ruleEngineApi'
@@ -31,8 +32,16 @@ export function fieldsUsed(spec: DecisionRuleSpec): string[] {
 const asNum = (x: Sample): number | null =>
   typeof x === 'number' ? x : typeof x === 'string' && x.trim() !== '' && !isNaN(Number(x)) ? Number(x) : null
 
+/** A value as the engine's LIKE sees it: a number as plain digits without trailing zeros (150000.00 -> "150000"). */
+const likeText = (x: Sample): string =>
+  typeof x === 'number' ? (Number.isInteger(x) ? String(x) : String(Number(x.toPrecision(15)))) : String(x)
+
 function leafHolds(left: Sample, right: Sample | undefined, op: string): boolean {
   if (left === null || left === undefined || right === null || right === undefined || right === '') return false
+  if (op === 'LIKE' || op === 'NOT_LIKE') {
+    const found = likeText(left).includes(String(right))
+    return op === 'LIKE' ? found : !found
+  }
   let l: Sample = left, r: Sample = right
   if (typeof l === 'boolean' && typeof r === 'number') r = r !== 0
   if (typeof l === 'number' || typeof r === 'number') {

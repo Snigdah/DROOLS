@@ -23,7 +23,7 @@ spring:
         format_sql: true
 
 
-# Rule-engine library (com.leads:rule-engine 4.5.3) - two engines, each with its own master switch.
+# Rule-engine library (com.leads:rule-engine 4.5.6) - two engines, each with its own master switch.
 # Rule engine: the context is built by the library from RULE_FLOW_LOOKUP + RULE_FLOW_LOOKUP_PARAM (methods and
 # their parameters) and RULE_FLOW_PROVIDED (values the service passes).
 rule-engine:

@@ -25,6 +25,7 @@ import java.util.Map;
  *   remainingWithdrawals  INTEGER    Integer
  *   fee                   NUMBER     BigDecimal
  *   balanceAfter          NUMBER     BigDecimal
+ *   terminalType          STRING     String       (4.5.5: terminalId LIKE "ATM" / LIKE "AGENT")
  * </pre>
  */
 @Service

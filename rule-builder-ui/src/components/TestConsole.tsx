@@ -1,6 +1,6 @@
 // -----------------------------------------------------------------------------
 // Test console: send a request to one of the POC's business endpoints and see the engine's decision.
-// The quick scenarios are the POC's 22 test scenarios (data/scenarios.ts, same as seed.ps1). For each
+// The quick scenarios are the POC's test scenarios (data/scenarios.ts, same as seed.ps1). For each
 // one the console shows WHICH RULES BLOCK IT - switch all of them off and the request passes - with
 // each rule's live on/off state, and what the result should be right now with those states.
 // "Run all" sends every scenario and compares the response with that expectation.
@@ -211,7 +211,11 @@ export default function TestConsole({ rules }: { rules: RuleView[] }) {
                       </select>
                     </Field>
                   </div>
-                  <Field label="Daily txn count"><input className="input" type="number" placeholder="(not sent)" value={tx.dailyTxnCount ?? ''} onChange={e => editTx({ ...tx, dailyTxnCount: optNum(e.target.value) })} /></Field>
+                  <div className="field-grid">
+                    <Field label="Daily txn count"><input className="input" type="number" placeholder="(not sent)" value={tx.dailyTxnCount ?? ''} onChange={e => editTx({ ...tx, dailyTxnCount: optNum(e.target.value) })} /></Field>
+                    {/* 4.5.5: transaction.remarks is searched by LIKE / NOT_LIKE rules (T10-T13) */}
+                    <Field label="Remarks (LIKE / NOT_LIKE)"><input className="input" type="text" placeholder="(not sent)" value={tx.remarks ?? ''} onChange={e => editTx({ ...tx, remarks: e.target.value === '' ? undefined : e.target.value })} /></Field>
+                  </div>
                 </>
               )}
 
@@ -260,8 +264,8 @@ export default function TestConsole({ rules }: { rules: RuleView[] }) {
 
               <div className="flex" style={{ marginTop: 10, justifyContent: 'flex-end', gap: 8 }}>
                 <button className="btn btn-ghost" onClick={runAll} disabled={batchRunning || running}
-                  title="Send all 22 scenarios and compare each response with the expected result for the current rule states">
-                  {batchRunning ? <><span className="spinner sm" /> Running all…</> : 'Run all 22 scenarios'}
+                  title={`Send all ${SCENARIOS.length} scenarios and compare each response with the expected result for the current rule states`}>
+                  {batchRunning ? <><span className="spinner sm" /> Running all…</> : `Run all ${SCENARIOS.length} scenarios`}
                 </button>
                 <button className="btn btn-primary" onClick={run} disabled={running}>
                   {running ? <><span className="spinner sm" /> Running…</> : <><IconBolt width={16} height={16} /> Run test</>}

@@ -16,4 +16,5 @@ public class CashWithdrawalDecisionResult {
     private String reason;                 // STRING, null when approved
     private BigDecimal fee;                // NUMBER
     private Integer remainingWithdrawals;  // INTEGER
+    private String terminalType;           // STRING, 4.5.5: rule "Terminal type" uses LIKE on withdrawal.terminalId
 }

@@ -22,7 +22,7 @@ for %%S in (D01_decision_create.sql D02_decision_business_data.sql D03_decision_
     echo %%S OK  ^(log: %%~nS.log^)
 )
 echo.
-echo Decision engine tables created and seeded: 3 flows, 10 groups, 17 lookups, 1 provided value, 25 fields, 18 rules, 18 result keys.
+echo Decision engine tables created and seeded: 3 flows, 10 groups, 17 lookups, 1 provided value, 26 fields, 19 rules, 19 result keys.
 echo Start the POC (decision-engine.enabled: true), then run the 27 decision scenarios:
 echo     cd /d "%~dp0..\.." ^&^& powershell -ExecutionPolicy Bypass -File .\decision-test.ps1
 exit /b 0

@@ -4,7 +4,7 @@
 --  Run on EMPTY rule tables: after 01_create.sql + 02_seed.sql (fresh install), or after
 --  90_clear_rules.sql (start the rule data again from scratch).
 --  Inserts: 3 flows, their groups, 14 RULE_FLOW_LOOKUP rows with their RULE_FLOW_LOOKUP_PARAM rows,
---  1 RULE_FLOW_PROVIDED row, 17 catalog fields and 19 builder rules.
+--  1 RULE_FLOW_PROVIDED row, 18 catalog fields and 21 builder rules.
 --  Generated from the same definition as seed.ps1 and test-requests.http - keep them in sync.
 --
 --  RULE_FLOW_LOOKUP_PARAM: one row per method parameter, PARAM_POSITION 1..n in declaration order.
@@ -25,6 +25,7 @@
 --    CLOSURE   a PROVIDED value (settlement, passed by ClosureRuleService)
 --              4.2: user(String userId) = an overload of user(GetUser), chosen by PARAM_TYPE
 --    all       COMPLIANCE exists in TRANSFER and CLOSURE - the #flow guard keeps them apart
+--    4.5.5     LIKE / NOT_LIKE on transaction.remarks (contains / does not contain, case-sensitive)
 --
 --  Plain SQL - '&' is written as CHR(38) so no tool asks for substitution variables.
 -- =============================================================================
@@ -108,6 +109,7 @@ INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PA
 INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES (RULE_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = 'TRANSFER_TRANSACTION'), 'userBlock.blocked', 'User Blocked', 'BOOLEAN', 'userBlock.blocked', '==', 'Yes (true), No (false)');
 INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES (RULE_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = 'TRANSFER_TRANSACTION'), 'riskProfile.score', 'Risk Score', 'NUMBER', 'riskProfile.score', '> < >= <= ==', NULL);
 INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES (RULE_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = 'TRANSFER_TRANSACTION'), 'fxRates.usdCapPerTxn', 'USD Cap per Transaction', 'NUMBER', 'fxRates.usdCapPerTxn', '> < >= <=', NULL);
+INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES (RULE_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = 'TRANSFER_TRANSACTION'), 'transaction.remarks', 'Remarks', 'STRING', 'transaction.remarks', '== != LIKE NOT_LIKE', NULL);
 INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES (RULE_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = 'LOAN_APPLICATION'), 'loan.amount', 'Loan Amount', 'NUMBER', 'loan.amount', '> < >= <=', NULL);
 INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES (RULE_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = 'LOAN_APPLICATION'), 'customer.creditScore', 'Credit Score', 'NUMBER', 'customer.creditScore', '> < >= <=', NULL);
 INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES) VALUES (RULE_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = 'LOAN_APPLICATION'), 'emi.monthlyInstallment', 'Monthly Installment (EMI)', 'NUMBER', 'emi.monthlyInstallment', '> < >= <=', NULL);
@@ -165,6 +167,16 @@ VALUES (RULE_DEFINITION_SEQ.NEXTVAL, (SELECT g.ID FROM RULE_GROUP g JOIN RULE_FL
 INSERT INTO RULE_DEFINITION (ID, GROUP_ID, RULE_NAME, SOURCE_TYPE, SOURCE_JSON, DRL_TEXT, VERSION_NO, STATUS, ACTIVE, CREATED_BY, UPDATED_AT, RECORD_DT)
 VALUES (RULE_DEFINITION_SEQ.NEXTVAL, (SELECT g.ID FROM RULE_GROUP g JOIN RULE_FLOW f ON f.ID = g.FLOW_ID WHERE f.FLOW_CODE = 'TRANSFER_TRANSACTION' AND g.GROUP_CODE = 'COMPLIANCE'), 'Block USD above per-transaction cap', 'BUILDER',
   TO_CLOB('{"ruleName":"Block USD above per-transaction cap","flow":"TRANSFER_TRANSACTION","agendaGroup":"COMPLIANCE","salience":30,"conditionTree":{"type":"GROUP","operator":"AND","children":[{"type":"CONDITION","field":"transaction.currency","operator":"==","value":"USD"},{"type":"CONDITION","field":"transaction.amount","operator":">","valueField":"fxRates.usdCapPerTxn"}]},"then":{"decision":"block","message":"Blocked: USD amount above the per-transaction cap"}}'),
+  TO_CLOB('// regenerated from SOURCE_JSON at startup'), 1, 'ACTIVE', 1, 'seed', SYSTIMESTAMP, SYSTIMESTAMP);
+-- TRANSFER_TRANSACTION.COMPLIANCE: Block gift transfer
+INSERT INTO RULE_DEFINITION (ID, GROUP_ID, RULE_NAME, SOURCE_TYPE, SOURCE_JSON, DRL_TEXT, VERSION_NO, STATUS, ACTIVE, CREATED_BY, UPDATED_AT, RECORD_DT)
+VALUES (RULE_DEFINITION_SEQ.NEXTVAL, (SELECT g.ID FROM RULE_GROUP g JOIN RULE_FLOW f ON f.ID = g.FLOW_ID WHERE f.FLOW_CODE = 'TRANSFER_TRANSACTION' AND g.GROUP_CODE = 'COMPLIANCE'), 'Block gift transfer', 'BUILDER',
+  TO_CLOB('{"ruleName":"Block gift transfer","flow":"TRANSFER_TRANSACTION","agendaGroup":"COMPLIANCE","salience":15,"conditionTree":{"type":"GROUP","operator":"AND","children":[{"type":"CONDITION","field":"transaction.remarks","operator":"LIKE","value":"gift"}]},"then":{"decision":"block","message":"Blocked: gift transfers need a compliance review"}}'),
+  TO_CLOB('// regenerated from SOURCE_JSON at startup'), 1, 'ACTIVE', 1, 'seed', SYSTIMESTAMP, SYSTIMESTAMP);
+-- TRANSFER_TRANSACTION.COMPLIANCE: Agent transfer needs an invoice number
+INSERT INTO RULE_DEFINITION (ID, GROUP_ID, RULE_NAME, SOURCE_TYPE, SOURCE_JSON, DRL_TEXT, VERSION_NO, STATUS, ACTIVE, CREATED_BY, UPDATED_AT, RECORD_DT)
+VALUES (RULE_DEFINITION_SEQ.NEXTVAL, (SELECT g.ID FROM RULE_GROUP g JOIN RULE_FLOW f ON f.ID = g.FLOW_ID WHERE f.FLOW_CODE = 'TRANSFER_TRANSACTION' AND g.GROUP_CODE = 'COMPLIANCE'), 'Agent transfer needs an invoice number', 'BUILDER',
+  TO_CLOB('{"ruleName":"Agent transfer needs an invoice number","flow":"TRANSFER_TRANSACTION","agendaGroup":"COMPLIANCE","salience":10,"conditionTree":{"type":"GROUP","operator":"AND","children":[{"type":"CONDITION","field":"transaction.channel","operator":"==","value":"AGENT"},{"type":"CONDITION","field":"transaction.remarks","operator":"NOT_LIKE","value":"INV-"}]},"then":{"decision":"block","message":"Blocked: agent transfer remarks must contain an invoice number (INV-...)"}}'),
   TO_CLOB('// regenerated from SOURCE_JSON at startup'), 1, 'ACTIVE', 1, 'seed', SYSTIMESTAMP, SYSTIMESTAMP);
 -- LOAN_APPLICATION.SECURITY: Block if KYC not verified
 INSERT INTO RULE_DEFINITION (ID, GROUP_ID, RULE_NAME, SOURCE_TYPE, SOURCE_JSON, DRL_TEXT, VERSION_NO, STATUS, ACTIVE, CREATED_BY, UPDATED_AT, RECORD_DT)

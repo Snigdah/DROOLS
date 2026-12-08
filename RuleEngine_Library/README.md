@@ -1,4 +1,4 @@
-# Rule Engine Starter (`com.leads:rule-engine`) — 4.5.3
+# Rule Engine Starter (`com.leads:rule-engine`) — 4.5.6
 
 A shared Spring Boot starter that gives any Microcube service a Drools rule engine with
 **runtime rule authoring** (Visual Rule Builder JSON), **DB-driven flow routing** and, from 4.0.0,
@@ -27,7 +27,16 @@ RuleResult result = ruleEngine.execute(request);
 > alternatives); `RESULT_ID` is no longer unique - run the POC's `D05_decision_rule_result.sql` once (drops
 > `UK_DEC_DEFINITION_RESULT`, adds `IX_DEC_DEFINITION_RESULT`) ·
 > 4.5.3 decision engine only: helper `DecisionResults.fill(out, target)` / `DecisionResults.to(out, Type.class)` copies
-> the result map into your own object by property name (see [§11](#11-decision-engine)). No schema change, no other change.
+> the result map into your own object by property name (see [§11](#11-decision-engine)). No schema change, no other change ·
+> 4.5.4 not released (the version was already taken in Nexus) ·
+> 4.5.5 **both engines:** two new condition operators `LIKE` ("contains") and `NOT_LIKE` ("does not contain") -
+> case-sensitive, no wildcards, on a text / enum / number field with a literal text; a null field makes both false
+> (see [§8.1](#81-like-and-not_like-455)). Add them to a field's `ALLOWED_OPS` to offer them. No schema change ·
+> 4.5.6 **both engines: type rules.** Every condition is checked on save against the real Java types: field-to-field
+> only between the same kind (number / text / the same enum / true-false), a literal must fit its field, `> < >= <=`
+> need numbers, and the catalog `DATA_TYPE` must fit the Java property - else HTTP 400 with a message naming the
+> condition. `LIKE` / `NOT_LIKE` may also compare with another field. Rules stored before 4.5.6 that break the rules
+> do **not** stop startup (WARN, generated as before). See [§8.2](#82-condition-type-rules-456). No schema change.
 >
 > **4.x is a breaking release.** `execute(context, X.class)`, `requiredData(..)`, hand-written DRL
 > rules and the context-class setters are gone. See [§9 Upgrading from 3.x](#9-upgrading-from-3x).
@@ -57,7 +66,7 @@ The full manual (both engines, Admin API reference with examples) is the **Rule 
 <dependency>
     <groupId>com.leads</groupId>
     <artifactId>rule-engine</artifactId>
-    <version>4.5.3</version>
+    <version>4.5.6</version>
 </dependency>
 ```
 
@@ -313,6 +322,18 @@ exist on the key's type, also stops startup (inactive ones are only logged).
 
 When a rule is saved or previewed, the same path check runs, so a misspelt field fails at save time.
 
+**4.5.6 type rules** ([§8.2](#82-condition-type-rules-456)) run on save, preview and switching a rule on - a violation
+is HTTP 400. At startup, on a full reload (`POST /admin/flows/reload`) and on a group rename,
+an already stored rule that breaks **only** the type rules is **not** a failure: the library logs
+
+```
+WARN  Rule 12 ('Old rule', TRANSFER_TRANSACTION.TRANSFER) breaks the 4.5.6 type rules and is kept as it is:
+      Condition "transaction.amount == transaction.currency": ... Fix the rule in the builder - saving it again needs matching types.
+```
+
+and generates its DRL exactly as before (nothing is rewritten). So upgrading to 4.5.6 never stops a service; fix the
+logged rules when convenient.
+
 ## 7. Admin API (`rule-engine.admin.enabled`)
 
 ```bash
@@ -377,6 +398,119 @@ end
 - Switching a builder rule on regenerates its DRL first, so a rule that was off while lookups changed is
   checked against the current lookup rows.
 
+### 8.1 `LIKE` and `NOT_LIKE` (4.5.5)
+
+Operators of a condition: `>  <  >=  <=  ==  !=  LIKE  NOT_LIKE` (both engines). Anything else is rejected at save
+(HTTP 400).
+
+| | |
+|---|---|
+| Meaning | `LIKE` = the field **contains** the text anywhere; `NOT_LIKE` = it does not |
+| Case | sensitive: `"GIFT"` does not contain `"gift"` |
+| Wildcards | none: `%` and `_` are ordinary characters |
+| Null | the field (or any step of its path) is `null` → `LIKE` **and** `NOT_LIKE` are both false |
+| Fields | text (`String`), enum (matched by its name) and number (matched as plain digits: `150000.00` → `"150000"`, so `LIKE "150000"` holds, `LIKE ".00"` does not). A boolean or object field is rejected at save |
+| Value | a non-empty literal `value` (a JSON number is used as its text), or (4.5.6) `valueField`: another text, enum or number field - its value as text is searched for; a null or empty right side makes both false |
+| `otherwise` (rule engine) | `LIKE` ↔ `NOT_LIKE`, as `==` ↔ `!=`; the null guard is never negated, so a null field fires neither rule |
+| Catalog | offer them per field in `ALLOWED_OPS`, e.g. `== != LIKE NOT_LIKE` (underscore, not a space: the list is split on spaces and commas) |
+
+```json
+{ "type": "CONDITION", "field": "transaction.remarks", "operator": "LIKE", "value": "gift" }
+```
+
+They are generated as a call to a null-safe helper (`leads.ruleengine.core.context.RuleOps` in the rule engine,
+`DecisionValues` in the decision engine), which reads the path itself:
+
+```
+(this["transaction"] != null && RuleOps.like(this["transaction"], "remarks", "gift"))
+```
+
+A rule-engine DRL gets `import leads.ruleengine.core.context.RuleOps;` only when it uses `LIKE` / `NOT_LIKE`, so the
+DRL of every other rule is unchanged and the startup regeneration does not rewrite stored `DRL_TEXT`.
+
+Against another field (4.5.6): `RuleOps.likeField(this["transaction"], "remarks", this["userLimit"], "currency")`
+(`DecisionValues.likeField` in the decision engine), with a null guard for both roots.
+
+### 8.2 Condition type rules (4.5.6)
+
+Both engines check every condition **on save** against the **real Java type** of each side - the lookup's return
+type (or `PROVIDED_TYPE`) walked along the catalog `DRL_PATH` - not only against the catalog's `DATA_TYPE`.
+
+**Kind of a Java type**
+
+| Kind | Java types |
+|---|---|
+| number | `BigDecimal`, `BigInteger`, `Integer`, `Long`, `Double`, `Float`, `Short`, `Byte` and their primitives |
+| text | `String` (any `CharSequence`), `Character` / `char` |
+| enum | any Java `enum` |
+| true/false | `Boolean` / `boolean` |
+| other | anything else (dates, objects) - **not checked**, generated as before |
+
+**What a condition may compare**
+
+| Operator | Left field | Right side: literal `value` | Right side: `valueField` |
+|---|---|---|---|
+| `> < >= <=` | number | a number (`5000` or `"5000"`) | a number field |
+| `== !=` | number | a number | a number field |
+| `== !=` | text | a text (a number is used as text) | a text field |
+| `== !=` | enum | one of its constants, e.g. `"VISA_GOLD"` | a field of the **same** enum |
+| `== !=` | true/false | `true` / `false` | a true/false field |
+| `LIKE NOT_LIKE` | text, enum, number | a non-empty text | a text, enum or number field |
+
+Everything else is refused: a number with a text, a true/false with a number, an enum with a text field or another
+enum, `>` on a text, `true` on a number field, an enum value that is not a constant.
+
+**Catalog `DATA_TYPE` must fit the Java property** (it decides how the builder shows and quotes the value):
+
+| Java kind | Allowed `DATA_TYPE` | `ALLOWED_VALUES` | Typical `ALLOWED_OPS` |
+|---|---|---|---|
+| number | `NUMBER` | - | `> < >= <= == !=` |
+| number used as a 1/0 flag (e.g. `Integer drRes`) | `BOOLEAN` | `Yes (1), No (0)` | `==` |
+| text | `STRING`, or `ENUM` for a fixed list | `ENUM`: the list, e.g. `BDT, USD, EUR` | `== !=` (+ `LIKE NOT_LIKE`) |
+| enum | `ENUM` (or `STRING`) | the enum's constant names | `== !=` (+ `LIKE NOT_LIKE`) |
+| true/false (`Boolean`, `boolean`) | `BOOLEAN` | `Yes (true), No (false)` | `==` |
+
+**Messages** (HTTP 400, `RuleTypeException`, a subclass of `RuleCompilationException`):
+
+```
+Condition "transaction.amount == transaction.currency": transaction.amount is a number (BigDecimal) but
+  transaction.currency is a text (String) - both sides must be the same kind (number with number, text with text,
+  true/false with true/false, an enum with the same enum).
+Condition "transaction.currency > "BDT"": > needs numbers, but transaction.currency is a text (String). Use == or !=
+  (or LIKE / NOT_LIKE for a text).
+Condition "transaction.cardType == "GOLD"": transaction.cardType is an enum (CardType), so the value must be one of
+  [VISA_GOLD, MASTER_CLASSIC], not "GOLD".
+Field "transaction.remarks" has DATA_TYPE NUMBER in the field catalog, but its Java property is a text (String).
+  Fix the catalog row: DATA_TYPE STRING (or ENUM with ALLOWED_VALUES).
+```
+
+**Seeding a field - checklist for a service team**
+
+1. Find the Java type of the property: the lookup method's return type (or `PROVIDED_TYPE`), then each getter along
+   `DRL_PATH` (`userLimit!.limit` → `UserLimit.getLimit()` → `BigDecimal`).
+2. Pick `DATA_TYPE` from the table above. A `Boolean` is `BOOLEAN` with `Yes (true), No (false)`; an `Integer` flag is
+   `BOOLEAN` with `Yes (1), No (0)` - the two are **not** comparable with each other.
+3. `ALLOWED_OPS`: only operators the kind supports (`> < >= <=` for numbers only; `LIKE NOT_LIKE` for text, enum, number).
+4. Field-to-field rules: both fields must be the same kind (for enums the same enum class).
+5. Save one rule through the admin API or the builder (or `POST /admin/rules/preview`): a wrong row is reported at once
+   with the messages above. Rows inserted by SQL are checked when a rule using them is saved; old rules are only logged
+   at startup ([§6](#6-startup-and-save-time-checks)).
+
+```sql
+-- text field with LIKE (rule engine; the decision engine uses DECISION_FIELD_CATALOG / DECISION_FLOW)
+INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES)
+VALUES (RULE_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = 'TRANSFER_TRANSACTION'),
+        'transaction.remarks', 'Remarks', 'STRING', 'transaction.remarks', '== != LIKE NOT_LIKE', NULL);
+-- true/false field (Java Boolean / boolean)
+INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES)
+VALUES (RULE_FIELD_CATALOG_SEQ.NEXTVAL, NULL, 'user.kycVerified', 'KYC Verified', 'BOOLEAN', 'user.kycVerified', '==',
+        'Yes (true), No (false)');
+-- 1/0 flag (Java Integer)
+INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES)
+VALUES (RULE_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = 'TRANSFER_TRANSACTION'),
+        'product.drRes', 'Debit Restricted', 'BOOLEAN', 'product.drRes', '==', 'Yes (1), No (0)');
+```
+
 ## 9. Upgrading from 3.x
 
 1. Run `V4_0_0__rule_flow_lookup.sql`, `V4_1_0__rule_flow_provided.sql`, then `V4_2_0__rule_flow_lookup_param.sql`.
@@ -397,8 +531,10 @@ end
 - `ArgumentPlanTest` — one argument: DTO mode, value mode, primitive/null, no conversion (4.2)
 - `LookupParamRegistryTest` — methods with zero/one/many parameters, overloads, positions, invocation (4.2)
 - `LookupRegistryTest` — both tables, one key space per flow, startup validation
+- `RuleOpsTest` — the `LIKE` / `NOT_LIKE` helper: contains, case, no wildcards, null, numbers, enums, paths (4.5.5), field-to-field (4.5.6)
+- `BuilderDrlUpgraderTest` — a stored rule breaking only the 4.5.6 type rules does not stop startup; a real failure still does
 - `MapContextDroolsTest` — compiles and fires generated map-form DRL with Drools (spikes S1/S2 of the
-  design). `spikeDroolsTypeChecksBehindCast` prints whether Drools itself catches a misspelt property
+  design), including `LIKE` / `NOT_LIKE` in the main and `otherwise` rule (4.5.5) and the type rules (4.5.6). `spikeDroolsTypeChecksBehindCast` prints whether Drools itself catches a misspelt property
   behind a cast; it never fails the build.
 
 ## 11. Decision engine
@@ -554,7 +690,7 @@ BigDecimal limit = (BigDecimal) out.get("approvedLimit");                       
 | One key, one **active** rule | `DECISION_DEFINITION.RESULT_ID` → `DECISION_FLOW_RESULT.ID`. 4.5.2: not unique - a key may have any number of rules, but only ONE active. Saving a new (active) rule or switching a rule on while another active rule computes its key → **409**; the same check runs on the final approval of a change set (two pending sets can't both switch on a rule of one key - the second approval is rolled back) and at startup. Saving an existing rule keeps its on/off state, so an inactive version can be edited without switching it on |
 | Value | if / else-if / else: the first branch whose `when` holds gives the value, else `otherwise`; no branch and no `otherwise` → `null`. Only `otherwise` = a direct calculation |
 | Value kinds | `LITERAL` (number, text, true/false, null) · `FIELD` (a catalog field) · `OP` (`+ - * /` of two values, nested = brackets) · `CONDITION` (BOOLEAN keys: `true` when the condition holds, else `false`) |
-| Conditions | unchanged: catalog fields, `> < >= <= == !=`, AND/OR to any depth; missing data makes a condition false |
+| Conditions | catalog fields, `> < >= <= == !=` and (4.5.5) `LIKE` / `NOT_LIKE` (§8.1), AND/OR to any depth; missing data makes a condition false; (4.5.6) type rules (§8.2) |
 | Null | a null operand, a missing field or a division by zero gives `null` - never an error |
 | Types | the value must fit the key: numbers (`OP`, numeric fields/literals) for NUMBER/INTEGER/LONG/DOUBLE, text for STRING (4.5.1: or a number / true-false, written as plain text without trailing zeros), true/false or `CONDITION` for BOOLEAN; checked at save. Converted on set: INTEGER/LONG rounded half-up, out of range → `null` |
 | Result | `Map<String, Object>`, read-only, every key of the flow in id order; values `BigDecimal`/`Integer`/`Long`/`Double`/`String`/`Boolean` or `null`. Inactive flow → all `null` |
@@ -583,6 +719,13 @@ the consequence `result.set("approvedLimit", DecisionValues.as(<value>, "NUMBER"
 `GET /admin/decision/flows/{flowCode}/results` returns each key with `ruleId` / `ruleName` of the **active** rule that
 computes it (`null` = no active rule - the key is free for a new rule) and, since 4.5.2, `inactiveRules`
 (`[{id, name}]`, the switched-off rules of the key). `RuleView` has `resultId`.
+
+**Upgrading from 4.5.5 to 4.5.6:** change the dependency version only - no schema change. Valid rules generate
+exactly as before; stored rules that break the new type rules keep working and are logged as WARN at startup (§6) -
+fix them before you next edit them.
+
+**Upgrading from 4.5.3 to 4.5.5:** change the dependency version only - no schema change; existing rules behave and
+generate exactly as before. To offer the new operators, add `LIKE NOT_LIKE` to the fields' `ALLOWED_OPS`.
 
 **Upgrading from 4.5.2 to 4.5.3:** change the dependency version only - no schema or behaviour change.
 

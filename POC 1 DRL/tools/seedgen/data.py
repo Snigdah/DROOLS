@@ -26,7 +26,7 @@ LOOKUPS=[
  ('ACCOUNT_CLOSURE', L+'.UserLookupService','user', [P('java.lang.String','userId')], None,'user','4.2: overload user(String) - same method name as user(GetUser), told apart by PARAM_TYPE',False),
  ('ACCOUNT_CLOSURE', None,None,None, PKG+'.model.SettlementQuote','settlement','provided row: ClosureRuleService passes it in execute(request, Map)',False),
 ]
-# (flow or None, key, label, type, drlPath, ops, values, new_in_420)
+# (flow or None, key, label, type, drlPath, ops, values, new)   new: True = added in 4.2.0, '4.5.5' = LIKE example
 FIELDS=[
  (None,'user.kycVerified','KYC Verified','BOOLEAN','user.kycVerified','==','Yes (true), No (false)',False),
  ('TRANSFER_TRANSACTION','transaction.amount','Transaction Amount','NUMBER','transaction.amount','> < >= <= ==',None,False),
@@ -39,6 +39,7 @@ FIELDS=[
  ('TRANSFER_TRANSACTION','userBlock.blocked','User Blocked','BOOLEAN','userBlock.blocked','==','Yes (true), No (false)',False),
  ('TRANSFER_TRANSACTION','riskProfile.score','Risk Score','NUMBER','riskProfile.score','> < >= <= ==',None,True),
  ('TRANSFER_TRANSACTION','fxRates.usdCapPerTxn','USD Cap per Transaction','NUMBER','fxRates.usdCapPerTxn','> < >= <=',None,True),
+ ('TRANSFER_TRANSACTION','transaction.remarks','Remarks','STRING','transaction.remarks','== != LIKE NOT_LIKE',None,'4.5.5'),
  ('LOAN_APPLICATION','loan.amount','Loan Amount','NUMBER','loan.amount','> < >= <=',None,False),
  ('LOAN_APPLICATION','customer.creditScore','Credit Score','NUMBER','customer.creditScore','> < >= <=',None,False),
  ('LOAN_APPLICATION','emi.monthlyInstallment','Monthly Installment (EMI)','NUMBER','emi.monthlyInstallment','> < >= <=',None,True),
@@ -66,6 +67,9 @@ RULES=[
  rule("Block high-value cross-border non-BDT transfer",T,"COMPLIANCE",20,G("AND",C("transaction.currency","!=","BDT"),C("transaction.amount",">=",100000),C("transaction.country","==","OTHER")),"Blocked: cross-border high-value transfer needs manual review"),
  rule("Deep-nested compliance check",T,"COMPLIANCE",20,G("AND",G("OR",G("AND",G("OR",C("transaction.amount",">",5000),C("transaction.currency","==","USD")),C("product.drRes","==",1)),C("transaction.dailyTxnCount",">=",10)),G("OR",C("userLimit.limit",">=",100000),G("AND",C("transaction.amount",">",vf="userLimit.limit"),C("transaction.dailyTxnCount",">=",5)))),"Blocked: deep-nested compliance condition met"),
  rule("Block USD above per-transaction cap",T,"COMPLIANCE",30,G("AND",C("transaction.currency","==","USD"),C("transaction.amount",">",vf="fxRates.usdCapPerTxn")),"Blocked: USD amount above the per-transaction cap",True),
+ # 4.5.5: LIKE = remarks contain the text, NOT_LIKE = they do not (case-sensitive, no wildcards, null remarks -> both false)
+ rule("Block gift transfer",T,"COMPLIANCE",15,G("AND",C("transaction.remarks","LIKE","gift")),"Blocked: gift transfers need a compliance review",'4.5.5'),
+ rule("Agent transfer needs an invoice number",T,"COMPLIANCE",10,G("AND",C("transaction.channel","==","AGENT"),C("transaction.remarks","NOT_LIKE","INV-")),"Blocked: agent transfer remarks must contain an invoice number (INV-...)",'4.5.5'),
  rule("Block if KYC not verified",LO,"SECURITY",90,G("AND",C("user.kycVerified","==",False)),"Blocked: KYC not verified"),
  rule("Block loan below credit-score threshold",LO,"LOAN",10,G("AND",C("customer.creditScore","<",600)),"Blocked: credit score below 600"),
  rule("Block loan above 5,000,000",LO,"LOAN",20,G("AND",C("loan.amount",">",5000000)),"Blocked: loan amount above 5,000,000 needs a branch review"),
@@ -91,6 +95,10 @@ SCEN=[
  ("T7","unknown user -> fail fast",TP,tx("USER-999","200001","BDT",100),"HTTP 422","first failing lookup stops the request; rules never run"),
  ("T8","USD above per-txn cap",TP,tx("USER-001","200001","USD",2000,',"channel":"ONLINE","country":"BD"'),"Blocked: USD amount above the per-transaction cap","4.2 no-arg lookup fxRates()"),
  ("T9","high risk score",TP,tx("USER-001","100001","BDT",120000,',"channel":"AGENT","country":"BD","dailyTxnCount":1'),"Blocked: transfer risk score is HIGH","4.2 riskProfile(GetProduct, userId->customerId, channel, amount)"),
+ ("T10","remarks contain 'gift' (LIKE)",TP,tx("USER-001","200001","BDT",500,',"remarks":"Eid gift for Abba"'),"Blocked: gift transfers need a compliance review","4.5.5 LIKE: remarks contain \"gift\""),
+ ("T11","'GIFT' - LIKE is case-sensitive",TP,tx("USER-001","200001","BDT",500,',"remarks":"EID GIFT"'),"VALID","4.5.5 LIKE \"gift\" does not match \"GIFT\""),
+ ("T12","agent, no invoice (NOT_LIKE)",TP,tx("USER-001","200001","BDT",5000,',"channel":"AGENT","country":"BD","remarks":"cash payment"'),"Blocked: agent transfer remarks must contain an invoice number (INV-...)","4.5.5 NOT_LIKE: remarks do not contain \"INV-\""),
+ ("T13","agent with invoice",TP,tx("USER-001","200001","BDT",5000,',"channel":"AGENT","country":"BD","remarks":"INV-2026-0042 shop"'),"VALID","4.5.5 NOT_LIKE false: \"INV-\" is there; T6/T9 send no remarks -> null -> NOT_LIKE false too"),
  ("L1","credit score below 600",LP,'{"userId":"USER-004","amount":50000,"tenureMonths":12,"purpose":"Personal"}',"Blocked: credit score below 600","customer lookup"),
  ("L2","good score",LP,'{"userId":"USER-001","amount":50000,"tenureMonths":12,"purpose":"Personal"}',"VALID","no rule matches"),
  ("L3","loan above 5,000,000",LP,'{"userId":"USER-001","amount":6000000,"tenureMonths":60,"purpose":"Home"}',"Blocked: loan amount above 5,000,000 needs a branch review","loan = request data"),

@@ -2,6 +2,7 @@ package leads.ruleengine.decision.service;
 
 import leads.ruleengine.decision.context.DecisionOutput;
 import leads.ruleengine.decision.exception.RuleCompilationException;
+import leads.ruleengine.decision.exception.RuleTypeException;
 import leads.ruleengine.decision.model.DecisionFieldCatalog;
 import leads.ruleengine.decision.model.DecisionFlowResult;
 import leads.ruleengine.decision.repository.DecisionFieldCatalogRepository;
@@ -55,7 +56,13 @@ class DecisionRuleDroolsTest {
                 field("transaction.amount", "NUMBER", "transaction.amount"),
                 field("transaction.currency", "ENUM", "transaction.currency"),
                 field("userLimit.limit", "NUMBER", "userLimit!.limit"),
-                field("userLimit.limt", "NUMBER", "userLimit!.limt")));
+                field("userLimit.limt", "NUMBER", "userLimit!.limt"),
+                field("transaction.remarks", "STRING", "transaction.remarks"),
+                field("transaction.international", "BOOLEAN", "transaction.international"),
+                field("transaction.cardType", "ENUM", "transaction.card!.type"),
+                field("userLimit.currency", "STRING", "userLimit!.currency"),
+                field("userLimit.active", "BOOLEAN", "userLimit!.active"),
+                field("userLimit.restricted", "BOOLEAN", "userLimit!.restricted")));       // a 1/0 flag (Integer)
         Map<String, DecisionFlowResult> keys = Map.of(
                 "approvedLimit", key(11L, "approvedLimit", "NUMBER"),
                 "tier", key(12L, "tier", "STRING"),
@@ -263,6 +270,141 @@ class DecisionRuleDroolsTest {
                 """;
         assertEquals(Set.of("transaction.currency", "userLimit.limit", "transaction.amount"),
                 DecisionDrlGenerator.fieldsOf(generator.parse(spec)));
+    }
+
+    // ---- 4.5.5 LIKE / NOT_LIKE ------------------------------------------------------------------
+
+    /** remarks LIKE "gift" -> GIFT, remarks NOT_LIKE "salary" -> OTHER, otherwise UNKNOWN. */
+    private static final String KIND = """
+            {"ruleName":"Kind","resultKey":"tier","branches":[
+              {"when":{"type":"CONDITION","field":"transaction.remarks","operator":"LIKE","value":"gift"},
+               "value":{"type":"LITERAL","value":"GIFT"}},
+              {"when":{"type":"CONDITION","field":"transaction.remarks","operator":"NOT_LIKE","value":"salary"},
+               "value":{"type":"LITERAL","value":"OTHER"}}],
+             "otherwise":{"type":"LITERAL","value":"UNKNOWN"}}
+            """;
+
+    @Test
+    void likeAndNotLikeBranches() {
+        assertEquals("GIFT", fire(KIND, remarks("Eid gift")).get("tier"));
+        assertEquals("OTHER", fire(KIND, remarks("rent")).get("tier"));
+        assertEquals("UNKNOWN", fire(KIND, remarks("May salary")).get("tier"));
+        assertEquals("OTHER", fire(KIND, remarks("GIFT")).get("tier"));              // case-sensitive
+        assertEquals("UNKNOWN", fire(KIND, remarks(null)).get("tier"));              // null: LIKE and NOT_LIKE both false
+    }
+
+    @Test
+    void likeGeneratesHelperCalls() {
+        String drl = generate(KIND);
+        assertTrue(drl.contains("(this[\"transaction\"] != null && DecisionValues.like(this[\"transaction\"], \"remarks\", \"gift\"))"), drl);
+        assertTrue(drl.contains("DecisionValues.notLike(this[\"transaction\"], \"remarks\", \"salary\")"), drl);
+    }
+
+    @Test
+    void likeAsBooleanValue() {
+        String spec = """
+                {"ruleName":"Gift","resultKey":"approved","otherwise":
+                  {"type":"CONDITION","condition":{"type":"CONDITION","field":"transaction.remarks","operator":"LIKE","value":"gift"}}}
+                """;
+        assertEquals(Boolean.TRUE, fire(spec, remarks("a gift")).get("approved"));
+        assertEquals(Boolean.FALSE, fire(spec, remarks("rent")).get("approved"));
+        assertEquals(Boolean.FALSE, fire(spec, remarks(null)).get("approved"));
+    }
+
+    @Test
+    void likeOnNumberAndNestedEnumFields() {
+        String number = """
+                {"ruleName":"N","resultKey":"tier","branches":[
+                  {"when":{"type":"CONDITION","field":"transaction.amount","operator":"LIKE","value":"150000"},
+                   "value":{"type":"LITERAL","value":"HIT"}}],
+                 "otherwise":{"type":"LITERAL","value":"MISS"}}
+                """;
+        assertEquals("HIT", fire(number, ctx("150000.00", "BDT", "1")).get("tier"));
+        assertEquals("MISS", fire(number.replace("\"150000\"", "\".00\""), ctx("150000.00", "BDT", "1")).get("tier"));
+
+        String card = number.replace("transaction.amount", "transaction.cardType").replace("\"150000\"", "\"GOLD\"");
+        Map<String, Object> gold = remarks(null);
+        ((Transaction) gold.get("transaction")).setCard(new Transaction.Card(Transaction.CardType.VISA_GOLD));
+        assertEquals("HIT", fire(card, gold).get("tier"));
+        assertEquals("MISS", fire(card, remarks(null)).get("tier"));                  // card null -> LIKE false
+    }
+
+    @Test
+    void likeIsRejectedOnABooleanFieldWithAValueFieldOrWithoutText() {
+        assertThrows(RuleCompilationException.class, () -> generate(KIND.replace("\"transaction.remarks\",\"operator\":\"LIKE\"",
+                "\"transaction.international\",\"operator\":\"LIKE\"")));
+        assertThrows(RuleCompilationException.class, () -> generate(KIND.replace("\"value\":\"gift\"", "\"valueField\":\"userLimit.active\"")));
+        assertThrows(RuleCompilationException.class, () -> generate(KIND.replace("\"value\":\"gift\"", "\"value\":\"\"")));
+        assertThrows(RuleCompilationException.class, () -> generate(KIND.replace("\"value\":\"gift\"", "\"value\":null")));
+        assertThrows(RuleCompilationException.class, () -> generate(KIND.replace("\"operator\":\"LIKE\"", "\"operator\":\"like\"")));
+    }
+
+    // ---- 4.5.6 type rules ---------------------------------------------------------------------
+
+    /** tier = "SAME" when the condition holds, otherwise "OTHER". */
+    private static String sameIf(String condition) {
+        return "{\"ruleName\":\"T\",\"resultKey\":\"tier\",\"branches\":[{\"when\":" + condition
+                + ",\"value\":{\"type\":\"LITERAL\",\"value\":\"SAME\"}}],\"otherwise\":{\"type\":\"LITERAL\",\"value\":\"OTHER\"}}";
+    }
+
+    private static String cf(String field, String op, String valueField) {
+        return "{\"type\":\"CONDITION\",\"field\":\"" + field + "\",\"operator\":\"" + op + "\",\"valueField\":\"" + valueField + "\"}";
+    }
+
+    private static Map<String, Object> withLimit(String remarks, String currency, Boolean active) {
+        Map<String, Object> ctx = remarks(remarks);
+        UserLimit l = new UserLimit(new BigDecimal("1000"));
+        l.setCurrency(currency);
+        l.setActive(active);
+        ctx.put("userLimit", l);
+        return ctx;
+    }
+
+    @Test
+    void textAndBooleanFieldsCompareWithTheSameKind() {
+        String text = sameIf(cf("transaction.currency", "==", "userLimit.currency"));
+        assertEquals("SAME", fire(text, withLimit("x", "BDT", null)).get("tier"));
+        assertEquals("OTHER", fire(text, withLimit("x", "USD", null)).get("tier"));
+        String bool = sameIf(cf("transaction.international", "==", "userLimit.active"));
+        Map<String, Object> ctx = withLimit("x", null, true);
+        ((Transaction) ctx.get("transaction")).setInternational(true);
+        assertEquals("SAME", fire(bool, ctx).get("tier"));
+    }
+
+    @Test
+    void differentKindsAndBadLiteralsAreRejected() {
+        RuleTypeException e = assertThrows(RuleTypeException.class,
+                () -> generate(sameIf(cf("transaction.amount", "==", "transaction.currency"))));
+        assertTrue(e.getMessage().contains("number (BigDecimal)") && e.getMessage().contains("text (String)"), e.getMessage());
+        assertThrows(RuleTypeException.class, () -> generate(sameIf(cf("transaction.international", "==", "userLimit.restricted"))));
+        assertThrows(RuleTypeException.class, () -> generate(sameIf(
+                "{\"type\":\"CONDITION\",\"field\":\"transaction.currency\",\"operator\":\">\",\"value\":\"BDT\"}")));
+        assertThrows(RuleTypeException.class, () -> generate(sameIf(
+                "{\"type\":\"CONDITION\",\"field\":\"transaction.amount\",\"operator\":\">\",\"value\":\"abc\"}")));
+    }
+
+    @Test
+    void likeComparesWithAnotherField() {
+        String spec = sameIf(cf("transaction.remarks", "LIKE", "userLimit.currency"));
+        assertTrue(generate(spec).contains("DecisionValues.likeField(this[\"transaction\"], \"remarks\", this[\"userLimit\"], \"currency\")"));
+        assertEquals("SAME", fire(spec, withLimit("pay 5 BDT", "BDT", null)).get("tier"));
+        assertEquals("OTHER", fire(spec, withLimit("pay 5 USD", "BDT", null)).get("tier"));
+        assertEquals("OTHER", fire(spec, withLimit("pay", "", null)).get("tier"));                   // empty right: false
+    }
+
+    @Test
+    void storedRulesCanStillBeGeneratedWithoutTheTypeCheck() {
+        String bad = sameIf(cf("transaction.amount", "==", "transaction.currency"));
+        assertThrows(RuleTypeException.class, () -> generate(bad));
+        String drl = generator.fromJson(bad, 1L, "FLOW", types, "GROUP", "FLOW.GROUP", false);
+        assertTrue(drl.contains(").amount == (("), drl);
+        assertEquals(generate(TIER), generator.fromJson(TIER, 1L, "FLOW", types, "GROUP", "FLOW.GROUP", false));
+    }
+
+    private static Map<String, Object> remarks(String remarks) {
+        Map<String, Object> ctx = new HashMap<>();
+        ctx.put("transaction", new Transaction(new BigDecimal("100"), "BDT").remarks(remarks));
+        return ctx;
     }
 
     // ---- helpers ------------------------------------------------------------------------------

@@ -67,6 +67,34 @@ Content-Type: application/json
 
 {"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"100001","currency":"BDT","amount":120000,"channel":"AGENT","country":"BD","dailyTxnCount":1}
 
+### T10 remarks contain 'gift' (LIKE) -> BLOCKED  Blocked: gift transfers need a compliance review
+### 4.5.5 LIKE: remarks contain "gift"
+POST http://localhost:8080/api/transactions/validate
+Content-Type: application/json
+
+{"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"200001","currency":"BDT","amount":500,"remarks":"Eid gift for Abba"}
+
+### T11 'GIFT' - LIKE is case-sensitive -> VALID
+### 4.5.5 LIKE "gift" does not match "GIFT"
+POST http://localhost:8080/api/transactions/validate
+Content-Type: application/json
+
+{"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"200001","currency":"BDT","amount":500,"remarks":"EID GIFT"}
+
+### T12 agent, no invoice (NOT_LIKE) -> BLOCKED  Blocked: agent transfer remarks must contain an invoice number (INV-...)
+### 4.5.5 NOT_LIKE: remarks do not contain "INV-"
+POST http://localhost:8080/api/transactions/validate
+Content-Type: application/json
+
+{"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"200001","currency":"BDT","amount":5000,"channel":"AGENT","country":"BD","remarks":"cash payment"}
+
+### T13 agent with invoice -> VALID
+### 4.5.5 NOT_LIKE false: "INV-" is there; T6/T9 send no remarks -> null -> NOT_LIKE false too
+POST http://localhost:8080/api/transactions/validate
+Content-Type: application/json
+
+{"userId":"USER-001","transactionMode":"ONLINE","debitCredit":"D","sourceAccount":"200001","currency":"BDT","amount":5000,"channel":"AGENT","country":"BD","remarks":"INV-2026-0042 shop"}
+
 ################## LOAN  (LoanRuleService -> execute(request)) ##################
 
 ### L1 credit score below 600 -> BLOCKED  Blocked: credit score below 600

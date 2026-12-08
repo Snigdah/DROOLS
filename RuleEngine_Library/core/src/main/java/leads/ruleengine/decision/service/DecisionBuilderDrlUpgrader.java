@@ -1,5 +1,6 @@
 package leads.ruleengine.decision.service;
 
+import leads.ruleengine.decision.exception.RuleTypeException;
 import leads.ruleengine.decision.dto.BuilderRuleSpec;
 import leads.ruleengine.decision.lookup.DecisionLookupRegistry;
 import leads.ruleengine.decision.model.DecisionDefinition;
@@ -36,6 +37,8 @@ import java.util.Map;
  *   <li>An <b>active</b> builder rule that cannot be generated (for example its root has no lookup row)
  *       stops startup, with every such rule listed.</li>
  *   <li>An inactive one is logged and left unchanged; activating it later regenerates it.</li>
+ *   <li>4.5.6: a rule that only breaks the new type rules ({@code RuleTypeException}) is NOT a failure: it is logged
+ *       as a WARN and generated as before, so upgrading the library never stops a service.</li>
  *   <li>Hand-written DRL rules are out of scope in 4.0.0: they are never changed, and an active one logs a
  *       WARN because it matches a context class that is never inserted, so it never fires.</li>
  * </ul>
@@ -93,9 +96,20 @@ public class DecisionBuilderDrlUpgrader {
                             + "active rule " + owner.getId() + " ('" + owner.getRuleName() + "'); only one rule per key "
                             + "may be active - switch one off");
                 }
-                String drl = drlGenerator.generate(spec, flow.getId(), flow.getFlowCode(),
-                        lookupRegistry.typesFor(flow.getId()), group.getGroupCode(),
-                        flow.getFlowCode() + "." + group.getGroupCode());
+                String drl;
+                try {
+                    drl = drlGenerator.generate(spec, flow.getId(), flow.getFlowCode(),
+                            lookupRegistry.typesFor(flow.getId()), group.getGroupCode(),
+                            flow.getFlowCode() + "." + group.getGroupCode());
+                } catch (RuleTypeException e) {
+                    // 4.5.6: a stored rule that only breaks the new type rules keeps working - WARN, generate as before
+                    log.warn("Rule {} ('{}', {}.{}) breaks the 4.5.6 type rules and is kept as it is: {} "
+                                    + "Fix the rule in the builder - saving it again needs matching types.",
+                            rule.getId(), rule.getRuleName(), flow.getFlowCode(), group.getGroupCode(), e.getMessage());
+                    drl = drlGenerator.generate(spec, flow.getId(), flow.getFlowCode(),
+                            lookupRegistry.typesFor(flow.getId()), group.getGroupCode(),
+                            flow.getFlowCode() + "." + group.getGroupCode(), false);
+                }
                 boolean keyChanged = !key.getId().equals(rule.getResultId());
                 if (!drl.equals(rule.getDrlText()) || keyChanged) {
                     rule.setDrlText(drl);

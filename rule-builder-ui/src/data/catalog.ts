@@ -67,6 +67,34 @@ export const OPERATOR_LABELS: Record<string, string> = {
   '>': 'is greater than', '<': 'is less than',
   '>=': 'is at least', '<=': 'is at most',
   '==': 'is equal to', '!=': 'is not',
+  // rule-engine 4.5.5: text search, case-sensitive, no wildcards; a null field matches neither
+  LIKE: 'contains', NOT_LIKE: 'does not contain',
+}
+
+/** rule-engine 4.5.5: LIKE = contains, NOT_LIKE = does not contain (a literal text, never another field). */
+export const isLikeOp = (op?: string): boolean => op === 'LIKE' || op === 'NOT_LIKE'
+
+/**
+ * Can `other` stand on the right side of a field-to-field condition on `f`? Mirrors the library's 4.5.6 type rules
+ * (ConditionTypes) as far as the catalog tells: number with number, text/enum with text/enum, true/false with
+ * true/false (a 1/0 flag - ALLOWED_VALUES like "Yes (1), No (0)" - only with another 1/0 flag); LIKE / NOT_LIKE
+ * with any text, enum or number field. The library checks the real Java types on save and answers 400 with a
+ * clear message if they still do not fit.
+ */
+export function canCompare(f: FieldCatalogRow | undefined, other: FieldCatalogRow, op?: string): boolean {
+  if (!f || other.fieldKey === f.fieldKey) return false
+  const text = (t: string) => t === 'STRING' || t === 'ENUM'
+  if (isLikeOp(op)) return other.dataType !== 'BOOLEAN' && f.dataType !== 'BOOLEAN'
+  if (f.dataType === 'NUMBER') return other.dataType === 'NUMBER'
+  if (text(f.dataType)) return text(other.dataType)
+  if (f.dataType === 'BOOLEAN') return other.dataType === 'BOOLEAN' && boolFlavor(f) === boolFlavor(other)
+  return false
+}
+
+/** A BOOLEAN catalog field is either a real true/false or a 1/0 flag stored as a number (by its ALLOWED_VALUES). */
+export function boolFlavor(f: FieldCatalogRow): 'bool' | 'flag' {
+  const v = (f.allowedValues ?? '').toLowerCase()
+  return v === '' || v.includes('(true)') || v.includes('(false)') ? 'bool' : 'flag'
 }
 
 // ---- Shared color system (flows, groups) — used across all screens ----------

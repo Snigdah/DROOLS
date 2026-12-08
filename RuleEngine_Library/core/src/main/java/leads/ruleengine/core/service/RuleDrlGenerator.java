@@ -1,11 +1,13 @@
 package leads.ruleengine.core.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import leads.ruleengine.core.context.RuleOps;
 import leads.ruleengine.core.dto.BuilderRuleSpec;
 import leads.ruleengine.core.dto.ConditionGroup;
 import leads.ruleengine.core.dto.ConditionLeaf;
 import leads.ruleengine.core.dto.ConditionNode;
 import leads.ruleengine.core.exception.RuleCompilationException;
+import leads.ruleengine.core.exception.RuleTypeException;
 import leads.ruleengine.core.model.RuleFieldCatalog;
 import leads.ruleengine.core.repository.RuleFieldCatalogRepository;
 import org.springframework.beans.BeanUtils;
@@ -18,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Turns a Visual Rule Builder spec (SOURCE_JSON) into executable DRL (DRL_TEXT).
@@ -42,6 +45,20 @@ import java.util.Set;
  * <p>Before emitting DRL, every path is walked on the Java types (each segment must have a public getter),
  * so a misspelt property is rejected with a readable message at save time.</p>
  *
+ * <p><b>4.5.5 - LIKE / NOT_LIKE.</b> Besides {@code > < >= <= == !=} a condition may use {@code LIKE}
+ * ("contains", case-sensitive, no wildcards) and {@code NOT_LIKE} ("does not contain") on a text, enum or number
+ * field against a non-empty literal. They are generated as a call to the null-safe {@link RuleOps} helper, e.g.
+ * {@code (this["transaction"] != null &amp;&amp; RuleOps.like(this["transaction"], "remarks", "gift"))}; a null field makes
+ * both false. The {@code otherwise} branch swaps {@code LIKE} and {@code NOT_LIKE}.</p>
+ *
+ * <p><b>4.5.6 - type rules.</b> Every condition is checked against the REAL Java types (see {@link ConditionTypes}):
+ * both sides of a field-to-field condition must be the same kind (number / text / the same enum / true-false), a
+ * literal must fit the field, {@code > < >= <=} need numbers, and the catalog DATA_TYPE must fit the Java property.
+ * A violation is a {@link RuleTypeException} (HTTP 400) with a message naming the condition. LIKE / NOT_LIKE may
+ * also compare with another field ({@code RuleOps.likeField}). Rules that are already stored are regenerated with
+ * {@code checkTypes = false} when the check fails (startup, reload, group rename), so an upgrade never stops a
+ * service; see {@link BuilderDrlUpgrader}.</p>
+ *
  * <p>Unchanged from 3.x: the recursive AND/OR walk with parentheses per group, ENUM/STRING quoting, the
  * qualified rule name {@code FLOW.GROUP::name}, agenda group, salience and the {@code result.block/allow}
  * outcome.</p>
@@ -54,8 +71,20 @@ public class RuleDrlGenerator {
     /** Every generated rule writes its decision to this library-owned global (see {@code RuleResult}). */
     public static final String RESULT_GLOBAL_DECL = "global leads.ruleengine.core.context.RuleResult result;";
 
-    /** Package of every generated rule. Casts are fully qualified, so no imports are needed. */
+    /** The LIKE / NOT_LIKE helper the generated conditions call (4.5.5). */
+    public static final String RULE_OPS_IMPORT = "import leads.ruleengine.core.context.RuleOps;";
+
+    /**
+     * Package of every generated rule. Casts are fully qualified; the only import is {@link #RULE_OPS_IMPORT},
+     * written only when the rule uses LIKE / NOT_LIKE.
+     */
     public static final String GENERATED_PACKAGE = "leads.ruleengine.generated";
+
+    /** "Contains" operator (4.5.5). Underscore, not a space, because ALLOWED_OPS is split on spaces and commas. */
+    public static final String LIKE = "LIKE";
+
+    /** "Does not contain" operator (4.5.5). */
+    public static final String NOT_LIKE = "NOT_LIKE";
 
     /** The fact type every generated rule matches. */
     public static final String FACT_PATTERN = "java.util.Map";
@@ -79,16 +108,26 @@ public class RuleDrlGenerator {
         this.catalogRepository = catalogRepository;
     }
 
-    /** Parse the builder JSON and generate DRL for the given flow. */
+    /** Parse the builder JSON and generate DRL for the given flow, with the 4.5.6 type check. */
     public String fromJson(String sourceJson, Long flowId, String flowCode, Map<String, Class<?>> types,
                            String agendaGroup, String qualifier) {
+        return fromJson(sourceJson, flowId, flowCode, types, agendaGroup, qualifier, true);
+    }
+
+    /**
+     * Parse the builder JSON and generate DRL. {@code checkTypes = false} skips the 4.5.6 type rules
+     * ({@link ConditionTypes}) and generates exactly as 4.5.5 did - only for rules that are already stored (startup,
+     * full reload, group rename), never for a save.
+     */
+    public String fromJson(String sourceJson, Long flowId, String flowCode, Map<String, Class<?>> types,
+                           String agendaGroup, String qualifier, boolean checkTypes) {
         BuilderRuleSpec spec;
         try {
             spec = objectMapper.readValue(sourceJson, BuilderRuleSpec.class);
         } catch (Exception e) {
             throw new RuleCompilationException("Invalid builder JSON: " + e.getMessage());
         }
-        return generate(spec, flowId, flowCode, types, agendaGroup, qualifier);
+        return generate(spec, flowId, flowCode, types, agendaGroup, qualifier, checkTypes);
     }
 
     /**
@@ -103,25 +142,42 @@ public class RuleDrlGenerator {
      */
     public String generate(BuilderRuleSpec spec, Long flowId, String flowCode, Map<String, Class<?>> types,
                            String agendaGroup, String qualifier) {
+        return generate(spec, flowId, flowCode, types, agendaGroup, qualifier, true);
+    }
+
+    /**
+     * Generate DRL from an already-parsed spec; {@code checkTypes} as in
+     * {@link #fromJson(String, Long, String, Map, String, String, boolean)}.
+     */
+    public String generate(BuilderRuleSpec spec, Long flowId, String flowCode, Map<String, Class<?>> types,
+                           String agendaGroup, String qualifier, boolean checkTypes) {
         if (flowId == null) {
             throw new RuleCompilationException("Rule '" + spec.ruleName + "' has no flow.");
         }
         if (spec.conditionTree == null) {
             throw new RuleCompilationException("Rule '" + spec.ruleName + "' has no condition tree.");
         }
-        Context ctx = new Context(catalogFor(flowId), types, flowCode);
+        Context ctx = new Context(catalogFor(flowId), types, flowCode, new AtomicBoolean(), checkTypes);
         String prefix = (qualifier == null || qualifier.isBlank()) ? "" : qualifier + "::";
+
+        StringBuilder rules = new StringBuilder();
+        rules.append(ruleBlock(prefix + spec.ruleName, spec, agendaGroup, flowId,
+                generateNode(spec.conditionTree, false, 0, ctx), spec.then));
+        if (spec.otherwise != null && spec.otherwise.decision != null) {
+            rules.append("\n\n");
+            rules.append(ruleBlock(prefix + spec.ruleName + " - otherwise", spec, agendaGroup, flowId,
+                    generateNode(spec.conditionTree, true, 0, ctx), spec.otherwise));
+        }
 
         StringBuilder sb = new StringBuilder();
         sb.append("package ").append(GENERATED_PACKAGE).append(";\n\n");
-        sb.append(RESULT_GLOBAL_DECL).append("\n\n");
-        sb.append(ruleBlock(prefix + spec.ruleName, spec, agendaGroup, flowId,
-                generateNode(spec.conditionTree, false, 0, ctx), spec.then));
-        if (spec.otherwise != null && spec.otherwise.decision != null) {
-            sb.append("\n\n");
-            sb.append(ruleBlock(prefix + spec.ruleName + " - otherwise", spec, agendaGroup, flowId,
-                    generateNode(spec.conditionTree, true, 0, ctx), spec.otherwise));
+        if (ctx.usesRuleOps.get()) {
+            // only a rule with LIKE / NOT_LIKE gets the import: the DRL of every other rule stays byte-for-byte
+            // the same as before 4.5.5, so BuilderDrlUpgrader does not rewrite stored DRL_TEXT at startup
+            sb.append(RULE_OPS_IMPORT).append("\n\n");
         }
+        sb.append(RESULT_GLOBAL_DECL).append("\n\n");
+        sb.append(rules);
         return sb.toString();
     }
 
@@ -197,36 +253,149 @@ public class RuleDrlGenerator {
         if (c.field == null || c.field.isBlank()) {
             throw new RuleCompilationException("A condition is missing its field.");
         }
+        if (LIKE.equals(c.operator) || NOT_LIKE.equals(c.operator)) {
+            return likeLeaf(c, negate, ctx);
+        }
+        String op = negate ? negateOperator(c.operator) : checkOperator(c.operator);
         Set<String> guards = new LinkedHashSet<>();
 
         RuleFieldCatalog field = ctx.catalog.get(c.field);
-        String drlPath = field != null ? field.getDrlPath() : c.field;
         String dataType = field != null ? field.getDataType().toUpperCase() : "NUMBER";
-        String left = access(c.field, drlPath, ctx, guards);
+        Path left = resolve(c.field, ctx);
+        String leftExpr = read(left, guards);          // left root first: the guard order (and DRL) is as before 4.5.6
 
         String right;
         if (c.valueField != null && !c.valueField.isBlank()) {
-            RuleFieldCatalog other = ctx.catalog.get(c.valueField);
-            right = access(c.valueField, other != null ? other.getDrlPath() : c.valueField, ctx, guards);
+            Path other = resolve(c.valueField, ctx);
+            if (ctx.checkTypes) {
+                // 4.5.6: both sides must be the same kind (number / text / same enum / true-false)
+                ConditionTypes.checkFields(c.field, left.type(), catalogType(c.field, ctx), c.operator,
+                        c.valueField, other.type(), catalogType(c.valueField, ctx));
+            }
+            right = read(other, guards);
         } else {
+            if (ctx.checkTypes) {
+                // 4.5.6: the literal must fit the field's Java type, and the operator the field's kind
+                ConditionTypes.checkLiteral(c.field, left.type(), catalogType(c.field, ctx), c.operator, c.value);
+            }
             right = literal(c, dataType);
         }
 
-        String op = negate ? negateOperator(c.operator) : checkOperator(c.operator);
         StringBuilder guard = new StringBuilder();
         for (String root : guards) {
             guard.append("this[\"").append(root).append("\"] != null && ");
         }
         // the guard is never negated: missing data makes the leaf false in both branches
-        return "(" + guard + left + " " + op + " " + right + ")";
+        return "(" + guard + leftExpr + " " + op + " " + right + ")";
+    }
+
+    /** DATA_TYPE of a catalog field, or null when the key is not in the flow's catalog. */
+    private static String catalogType(String fieldKey, Context ctx) {
+        RuleFieldCatalog f = ctx.catalog.get(fieldKey);
+        return f == null ? null : f.getDataType();
     }
 
     /**
-     * Translate one catalog path into a typed map read, record its root as a guard, and check that every
-     * segment exists on the Java types.
+     * A {@code LIKE} / {@code NOT_LIKE} leaf (4.5.5), against a literal text or (4.5.6) another field:
+     * <pre>
+     *   (this["root"] != null &amp;&amp; RuleOps.like(this["root"], "rest", "text"))
+     *   (this["a"] != null &amp;&amp; this["b"] != null &amp;&amp; RuleOps.likeField(this["a"], "restA", this["b"], "restB"))
+     * </pre>
+     * The helper reads the paths null-safely at every step, so the {@code !} markers are dropped and no {@code !.}
+     * appears inside the call. The guards are never negated; {@code negate} (the otherwise branch) only swaps LIKE and
+     * NOT_LIKE, so a null field keeps both branches false.
      */
-    private String access(String fieldKey, String drlPath, Context ctx, Set<String> guards) {
-        String path = drlPath.trim();
+    private String likeLeaf(ConditionLeaf c, boolean negate, Context ctx) {
+        Path left = resolve(c.field, ctx);
+        if (!likeable(left.type())) {
+            throw new RuleTypeException("Field \"" + c.field + "\": " + c.operator + " needs a text, enum or number "
+                    + "field, but it is " + ConditionTypes.describe(left.type()) + ".");
+        }
+        boolean like = LIKE.equals(c.operator) != negate;   // otherwise branch: LIKE <-> NOT_LIKE
+        ctx.usesRuleOps.set(true);
+
+        if (c.valueField != null && !c.valueField.isBlank()) {
+            Path other = resolve(c.valueField, ctx);
+            if (!likeable(other.type())) {
+                throw new RuleTypeException("Condition \"" + c.field + " " + c.operator + " " + c.valueField + "\": "
+                        + c.operator + " needs a text, enum or number field on the right too, but " + c.valueField
+                        + " is " + ConditionTypes.describe(other.type()) + ".");
+            }
+            if (ctx.checkTypes) {
+                ConditionTypes.checkFields(c.field, left.type(), catalogType(c.field, ctx), c.operator,
+                        c.valueField, other.type(), catalogType(c.valueField, ctx));
+            }
+            String guard = "this[\"" + left.root() + "\"] != null && "
+                    + (other.root().equals(left.root()) ? "" : "this[\"" + other.root() + "\"] != null && ");
+            return "(" + guard + "RuleOps." + (like ? "likeField" : "notLikeField")
+                    + "(this[\"" + left.root() + "\"], \"" + escapeLiteral(left.rest().replace("!", "")) + "\", "
+                    + "this[\"" + other.root() + "\"], \"" + escapeLiteral(other.rest().replace("!", "")) + "\"))";
+        }
+
+        String text = likeText(c, left.type());
+        if (ctx.checkTypes) {
+            ConditionTypes.checkCatalog(c.field, left.type(), catalogType(c.field, ctx));
+        }
+        return "(this[\"" + left.root() + "\"] != null && RuleOps." + (like ? "like" : "notLike")
+                + "(this[\"" + left.root() + "\"], \"" + escapeLiteral(left.rest().replace("!", "")) + "\", \""
+                + escapeLiteral(text) + "\"))";
+    }
+
+    /**
+     * Save-time checks of a LIKE / NOT_LIKE leaf against a literal; returns the text to search for: a non-empty
+     * literal text or number (a number is used as its plain digits).
+     */
+    static String likeText(ConditionLeaf c, Class<?> type) {
+        if (!(c.value instanceof String || c.value instanceof Number)) {
+            throw new RuleTypeException("Field \"" + c.field + "\": " + c.operator + " needs a text to search for "
+                    + "(or another field in valueField).");
+        }
+        String text = c.value instanceof Number n ? RuleOps.text(n) : (String) c.value;
+        if (text.isEmpty()) {
+            throw new RuleTypeException("Field \"" + c.field + "\": " + c.operator + " needs a non-empty text "
+                    + "to search for.");
+        }
+        return text;
+    }
+
+    /** A field LIKE can search: text (CharSequence / char), an enum or a number; not a boolean or an object. */
+    static boolean likeable(Class<?> type) {
+        if (type == null) {
+            return false;
+        }
+        return CharSequence.class.isAssignableFrom(type) || type == Character.class || type == char.class
+                || type.isEnum() || Number.class.isAssignableFrom(type)
+                || type == int.class || type == long.class || type == double.class || type == float.class
+                || type == short.class || type == byte.class;
+    }
+
+    /** Escape for a string literal inside a DRL constraint: backslash, quote and line breaks / tabs. */
+    static String escapeLiteral(String s) {
+        StringBuilder sb = new StringBuilder();
+        for (char ch : s.toCharArray()) {
+            switch (ch) {
+                case '\\' -> sb.append("\\\\");
+                case '"' -> sb.append("\\\"");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                default -> sb.append(ch);
+            }
+        }
+        return sb.toString();
+    }
+
+    /** A catalog field resolved: context key, the rest of the path (with any "!."), root type and value type. */
+    private record Path(String root, String rest, Class<?> rootType, Class<?> type) {
+    }
+
+    /**
+     * Resolve a field key through the catalog (DRL_PATH) and check every segment on the Java types, so a misspelt
+     * property is rejected with a readable message at save time.
+     */
+    private Path resolve(String fieldKey, Context ctx) {
+        RuleFieldCatalog field = ctx.catalog.get(fieldKey);
+        String path = (field != null ? field.getDrlPath() : fieldKey).trim();
         int dot = path.indexOf('.');
         String root = (dot < 0 ? path : path.substring(0, dot)).replace("!", "").trim();
         String rest = dot < 0 ? "" : path.substring(dot + 1);   // keeps any nested "!." null-safe steps
@@ -236,19 +405,22 @@ public class RuleDrlGenerator {
             throw new RuleCompilationException("Field \"" + fieldKey + "\" reads root \"" + root + "\", but flow "
                     + ctx.flowCode + " has no RULE_FLOW_LOOKUP or RULE_FLOW_PROVIDED row for it. Add one for this root first.");
         }
-        checkPath(fieldKey, type, rest);
-        guards.add(root);
-
-        String cast = "((" + type.getCanonicalName() + ") this[\"" + root + "\"])";
-        return rest.isEmpty() ? cast : cast + "." + rest;
+        return new Path(root, rest, type, checkPath(fieldKey, type, rest));
     }
 
-    /** Walk {@code a.b!.c} on the Java types; every segment needs a public getter. */
-    private static void checkPath(String fieldKey, Class<?> rootType, String rest) {
-        if (rest.isEmpty()) {
-            return;
-        }
+    /** A resolved field as a typed map read; records its root as a guard. */
+    private static String read(Path p, Set<String> guards) {
+        guards.add(p.root());
+        String cast = "((" + p.rootType().getCanonicalName() + ") this[\"" + p.root() + "\"])";
+        return p.rest().isEmpty() ? cast : cast + "." + p.rest();
+    }
+
+    /** Walk {@code a.b!.c} on the Java types; every segment needs a public getter. Returns the value's type. */
+    private static Class<?> checkPath(String fieldKey, Class<?> rootType, String rest) {
         Class<?> current = rootType;
+        if (rest.isEmpty()) {
+            return current;
+        }
         for (String raw : rest.split("\\.")) {
             String segment = raw.replace("!", "").trim();
             if (segment.isEmpty()) {
@@ -261,6 +433,7 @@ public class RuleDrlGenerator {
             }
             current = pd.getPropertyType();
         }
+        return current;
     }
 
     private String literal(ConditionLeaf c, String dataType) {
@@ -276,7 +449,8 @@ public class RuleDrlGenerator {
         }
         return switch (operator) {
             case ">", "<", ">=", "<=", "==", "!=" -> operator;
-            default -> throw new RuleCompilationException("Unsupported operator: " + operator);
+            default -> throw new RuleCompilationException("Unsupported operator: " + operator
+                    + " (use > < >= <= == != LIKE NOT_LIKE).");
         };
     }
 
@@ -308,7 +482,11 @@ public class RuleDrlGenerator {
         return s.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
-    /** Per-call lookups: the flow's catalog by key, the key types and the flow code for messages. */
-    private record Context(Map<String, RuleFieldCatalog> catalog, Map<String, Class<?>> types, String flowCode) {
+    /**
+     * Per-call lookups: the flow's catalog by key, the key types, the flow code for messages, and whether a
+     * LIKE / NOT_LIKE leaf was generated (then the DRL needs {@link #RULE_OPS_IMPORT}).
+     */
+    private record Context(Map<String, RuleFieldCatalog> catalog, Map<String, Class<?>> types, String flowCode,
+                           AtomicBoolean usesRuleOps, boolean checkTypes) {
     }
 }

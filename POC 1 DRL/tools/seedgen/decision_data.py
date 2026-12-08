@@ -55,6 +55,7 @@ FIELDS = [
     (WD, 'usage.countToday', 'Withdrawals Today', 'NUMBER', 'usage.countToday', '> < >= <= ==', None),
     (WD, 'vault.available', 'Terminal Cash Available', 'NUMBER', 'vault.available', '> < >= <=', None),
     (WD, 'userBlock.blocked', 'User Blocked', 'BOOLEAN', 'userBlock.blocked', '==', 'Yes (true), No (false)'),
+    (WD, 'withdrawal.terminalId', 'Terminal ID', 'STRING', 'withdrawal.terminalId', '== != LIKE NOT_LIKE', None),
     (DP, 'deposit.amount', 'Deposit Amount', 'NUMBER', 'deposit.amount', '> < >= <=', None),
     (DP, 'deposit.tenureMonths', 'Tenure (months)', 'NUMBER', 'deposit.tenureMonths', '> < >= <=', None),
     (DP, 'deposit.depositType', 'Deposit Type', 'STRING', 'deposit.depositType', '== !=', None),
@@ -100,6 +101,7 @@ RESULTS = [
     (WD, 'remainingWithdrawals', 'INTEGER', 'withdrawals left today (5 a day)'),
     (WD, 'fee', 'NUMBER', 'withdrawal fee'),
     (WD, 'balanceAfter', 'NUMBER', 'account balance after the withdrawal'),
+    (WD, 'terminalType', 'STRING', 'ATM machine / Agent point / Branch counter, from the terminal id (4.5.5 LIKE)'),
     (DP, 'approved', 'BOOLEAN', 'the deposit can be opened'),
     (DP, 'reason', 'STRING', 'why it is declined (null when approved)'),
     (DP, 'interestRate', 'DOUBLE', 'rate offered, percent'),
@@ -165,6 +167,11 @@ RULES = [
          LIT(0)),
     rule("Balance after", WD, "COMPLIANCE", "balanceAfter", [],
          OP("-", FLD("account.balance"), FLD("withdrawal.amount"))),
+    # 4.5.5: LIKE = the terminal id contains the text (ATM-02 -> "ATM machine", AGENT-01 -> "Agent point")
+    rule("Terminal type", WD, "LIMITS", "terminalType",
+         [B(C("withdrawal.terminalId", "LIKE", "ATM"), LIT("ATM machine")),
+          B(C("withdrawal.terminalId", "LIKE", "AGENT"), LIT("Agent point"))],
+         LIT("Branch counter")),
     # ---- DEPOSIT_OPENING ----
     rule("Deposit approved", DP, "SECURITY", "approved", [],
          COND(G("AND", C("user.kycVerified", "==", True),
@@ -200,6 +207,9 @@ RULES = [
     rule("Tenure days", DP, "COMPLIANCE", "tenureDays", [],
          OP("*", FLD("deposit.tenureMonths"), LIT(30))),
 ]
+
+# rows added by D06_decision_like_4_5_5.sql to a database that already has the decision seed (4.5.5 LIKE example)
+NEW_455 = dict(fields=['withdrawal.terminalId'], results=[(WD, 'terminalType')], rules=[(WD, 'Terminal type')])
 
 # ---- business data the scenarios run on (02_seed.sql + D02_decision_business_data.sql) ----
 USERS = {'USER-001': dict(kyc=True, blocked=None, credit=700, name='Ayesha Rahman'),

@@ -7,7 +7,7 @@ import type {
   ConditionNode, ConditionGroup, ConditionLeaf, GroupOp, FieldCatalogRow,
 } from '../api/ruleEngineApi'
 import { isGroup } from '../api/ruleEngineApi'
-import { fieldByKey } from '../data/catalog'
+import { fieldByKey, isLikeOp, canCompare } from '../data/catalog'
 import {
   replaceAt, removeAt, addChild, getAt, pruneEmpty, blankLeaf, blankGroup,
   MAX_GROUP_DEPTH, depthOf,
@@ -38,13 +38,16 @@ interface Handlers {
 
 // ---- one leaf (field / operator / value) ------------------------------------
 function LeafRow({
-  leaf, path, fields, numberFields, h, canRemove,
+  leaf, path, fields, h, canRemove,
 }: {
-  leaf: ConditionLeaf; path: number[]; fields: FieldCatalogRow[]
-  numberFields: FieldCatalogRow[]; h: Handlers; canRemove: boolean
+  leaf: ConditionLeaf; path: number[]; fields: FieldCatalogRow[]; h: Handlers; canRemove: boolean
 }) {
   const f = fieldByKey(fields, leaf.field)
   const compareMode = !!leaf.valueField
+  // LIKE / NOT_LIKE (4.5.5): a free text to search for, whatever the field type - or (4.5.6) another field
+  const likeMode = isLikeOp(leaf.operator)
+  // 4.5.6: the fields that may stand on the right side (same kind; see canCompare / the library's type rules)
+  const compareFields = fields.filter(o => canCompare(f, o, leaf.operator))
   return (
     <div className="cond-row">
       <select className="select" value={leaf.field} onChange={e => h.changeField(path, e.target.value)}>
@@ -54,15 +57,25 @@ function LeafRow({
           </option>
         ))}
       </select>
-      <select className="select" value={leaf.operator} onChange={e => h.patchLeaf(path, { operator: e.target.value })}>
-        {(f?.allowedOps.split(/[,\s]+/).filter(Boolean) ?? ['==']).map(op => <option key={op} value={op}>{op}</option>)}
+      <select className="select" value={leaf.operator} onChange={e => {
+        const op = e.target.value
+        // switching to or from LIKE changes the kind of value: start with an empty one
+        if (isLikeOp(op) !== likeMode) h.patchLeaf(path, { operator: op, valueField: undefined, value: '' })
+        else h.patchLeaf(path, { operator: op })
+      }}>
+        {(f?.allowedOps.split(/[,\s]+/).filter(Boolean) ?? ['==']).map(op =>
+          <option key={op} value={op}>{op}{isLikeOp(op) ? (op === 'LIKE' ? ' (contains)' : ' (does not contain)') : ''}</option>)}
       </select>
       <div>
         {compareMode ? (
           <select className="select" value={leaf.valueField} onChange={e => h.patchLeaf(path, { valueField: e.target.value })}>
-            {numberFields.filter(nf => nf.fieldKey !== leaf.field).map(nf =>
-              <option key={nf.fieldKey} value={nf.fieldKey}>{nf.label}</option>)}
+            {compareFields.map(nf => <option key={nf.fieldKey} value={nf.fieldKey}>{nf.label}</option>)}
           </select>
+        ) : likeMode ? (
+          <input className="input" type="text" placeholder="text to search, e.g. gift"
+            title="Case-sensitive. % and _ are ordinary characters. A number field is searched as plain digits (150000.00 -> 150000)."
+            value={leaf.value === undefined || leaf.value === null ? '' : String(leaf.value)}
+            onChange={e => h.patchLeaf(path, { value: e.target.value })} />
         ) : f?.dataType === 'BOOLEAN' ? (
           <select className="select" value={String(leaf.value)} onChange={e => {
             const opt = booleanOptions(f).find(o => String(o.value) === e.target.value)
@@ -84,11 +97,11 @@ function LeafRow({
               value: f?.dataType === 'NUMBER' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value,
             })} />
         )}
-        {f?.dataType === 'NUMBER' && (
-          <label className="val-mode">
+        {(compareMode || compareFields.length > 0) && (
+          <label className="val-mode" title="Only fields of the same kind are listed: number with number, text with text, true/false with true/false (LIKE: any text, enum or number field)">
             <input type="checkbox" checked={compareMode}
               onChange={e => h.patchLeaf(path, e.target.checked
-                ? { valueField: numberFields.find(nf => nf.fieldKey !== leaf.field)?.fieldKey, value: undefined }
+                ? { valueField: compareFields[0]?.fieldKey, value: undefined }
                 : { valueField: undefined, value: '' })} />
             compare to another field
           </label>
@@ -103,10 +116,10 @@ function LeafRow({
 
 // ---- one group (AND/OR over children) ---------------------------------------
 function GroupBlock({
-  group, path, depth, fields, numberFields, h,
+  group, path, depth, fields, h,
 }: {
   group: ConditionGroup; path: number[]; depth: number
-  fields: FieldCatalogRow[]; numberFields: FieldCatalogRow[]; h: Handlers
+  fields: FieldCatalogRow[]; h: Handlers
 }) {
   const isRoot = path.length === 0
   const canAddGroup = depth < MAX_GROUP_DEPTH
@@ -137,9 +150,9 @@ function GroupBlock({
               {i > 0 && <span className={'cnode-connector ' + (group.operator === 'OR' ? 'or' : 'and')}>{group.operator}</span>}
               {isGroup(child) ? (
                 <GroupBlock group={child} path={childPath} depth={depth + 1}
-                  fields={fields} numberFields={numberFields} h={h} />
+                  fields={fields} h={h} />
               ) : (
-                <LeafRow leaf={child} path={childPath} fields={fields} numberFields={numberFields} h={h}
+                <LeafRow leaf={child} path={childPath} fields={fields} h={h}
                   canRemove={!(isRoot && group.children.length === 1)} />
               )}
             </div>
@@ -166,7 +179,6 @@ export default function ConditionTree({
 }: {
   tree: ConditionNode; fields: FieldCatalogRow[]; onChange: (next: ConditionNode) => void
 }) {
-  const numberFields = fields.filter(f => f.dataType === 'NUMBER')
   // root is always a group; wrap a stray leaf just in case
   const root: ConditionGroup = isGroup(tree) ? tree : { type: 'GROUP', operator: 'AND', children: [tree] }
 
@@ -199,7 +211,7 @@ export default function ConditionTree({
   }
 
   return (
-    <GroupBlock group={root} path={[]} depth={0} fields={fields} numberFields={numberFields} h={h} />
+    <GroupBlock group={root} path={[]} depth={0} fields={fields} h={h} />
   )
 }
 

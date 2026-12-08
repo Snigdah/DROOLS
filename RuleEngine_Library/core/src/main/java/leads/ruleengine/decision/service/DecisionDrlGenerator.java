@@ -1,6 +1,7 @@
 package leads.ruleengine.decision.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import leads.ruleengine.decision.context.DecisionValues;
 import leads.ruleengine.decision.dto.BuilderRuleSpec;
 import leads.ruleengine.decision.dto.ConditionGroup;
 import leads.ruleengine.decision.dto.ConditionLeaf;
@@ -11,6 +12,7 @@ import leads.ruleengine.decision.dto.LiteralValue;
 import leads.ruleengine.decision.dto.OperationValue;
 import leads.ruleengine.decision.dto.ValueNode;
 import leads.ruleengine.decision.exception.RuleCompilationException;
+import leads.ruleengine.decision.exception.RuleTypeException;
 import leads.ruleengine.decision.model.DecisionFieldCatalog;
 import leads.ruleengine.decision.model.DecisionFlowResult;
 import leads.ruleengine.decision.repository.DecisionFieldCatalogRepository;
@@ -58,6 +60,18 @@ import java.util.Set;
  * catalog, the lookup/provided types and the Java getters at generation (= save) time, and every value's type
  * against the key's DATA_TYPE, so a bad rule is rejected with a readable message before it is stored.</p>
  *
+ * <p><b>4.5.5 - LIKE / NOT_LIKE.</b> Besides {@code > < >= <= == !=} a condition may use {@code LIKE}
+ * ("contains", case-sensitive, no wildcards) and {@code NOT_LIKE} ("does not contain") on a text, enum or number
+ * field against a non-empty literal, generated as a call to the null-safe helper, e.g.
+ * {@code (this["transaction"] != null &amp;&amp; DecisionValues.like(this["transaction"], "remarks", "gift"))}. A null
+ * field makes both false, so (like any other condition) the next branch is taken.</p>
+ *
+ * <p><b>4.5.6 - type rules.</b> Every condition is checked against the REAL Java types ({@link ConditionTypes}):
+ * both sides of a field-to-field condition must be the same kind, a literal must fit the field, {@code > < >= <=}
+ * need numbers and the catalog DATA_TYPE must fit the Java property - else a {@link RuleTypeException} (HTTP 400).
+ * LIKE / NOT_LIKE may also compare with another field. Stored rules failing only this check are regenerated without
+ * it at startup ({@link DecisionBuilderDrlUpgrader}).</p>
+ *
  * <p>Every rule's pattern starts with {@code this["#flow"] == "<flowId>"} ({@link #FLOW_KEY}), so a rule only
  * fires for requests of its own flow. There is no salience: one rule per key, so order does not matter.</p>
  *
@@ -87,6 +101,12 @@ public class DecisionDrlGenerator {
      */
     public static final String FLOW_KEY = "#flow";
 
+    /** "Contains" operator (4.5.5). Underscore, not a space, because ALLOWED_OPS is split on spaces and commas. */
+    public static final String LIKE = "LIKE";
+
+    /** "Does not contain" operator (4.5.5). */
+    public static final String NOT_LIKE = "NOT_LIKE";
+
     /** Guard against pathological input: trees may not nest deeper than this. */
     private static final int MAX_DEPTH = 10;
 
@@ -112,10 +132,20 @@ public class DecisionDrlGenerator {
         }
     }
 
-    /** Parse the builder JSON and generate DRL for the given flow. */
+    /** Parse the builder JSON and generate DRL for the given flow, with the 4.5.6 type check. */
     public String fromJson(String sourceJson, Long flowId, String flowCode, Map<String, Class<?>> types,
                            String agendaGroup, String qualifier) {
-        return generate(parse(sourceJson), flowId, flowCode, types, agendaGroup, qualifier);
+        return generate(parse(sourceJson), flowId, flowCode, types, agendaGroup, qualifier, true);
+    }
+
+    /**
+     * Parse the builder JSON and generate DRL. {@code checkTypes = false} skips the 4.5.6 type rules
+     * ({@link ConditionTypes}) and generates exactly as 4.5.5 did - only for rules that are already stored (startup,
+     * full reload, group rename), never for a save.
+     */
+    public String fromJson(String sourceJson, Long flowId, String flowCode, Map<String, Class<?>> types,
+                           String agendaGroup, String qualifier, boolean checkTypes) {
+        return generate(parse(sourceJson), flowId, flowCode, types, agendaGroup, qualifier, checkTypes);
     }
 
     /**
@@ -149,6 +179,12 @@ public class DecisionDrlGenerator {
      */
     public String generate(BuilderRuleSpec spec, Long flowId, String flowCode, Map<String, Class<?>> types,
                            String agendaGroup, String qualifier) {
+        return generate(spec, flowId, flowCode, types, agendaGroup, qualifier, true);
+    }
+
+    /** Generate DRL; {@code checkTypes} as in {@link #fromJson(String, Long, String, Map, String, String, boolean)}. */
+    public String generate(BuilderRuleSpec spec, Long flowId, String flowCode, Map<String, Class<?>> types,
+                           String agendaGroup, String qualifier, boolean checkTypes) {
         if (flowId == null) {
             throw new RuleCompilationException("Rule '" + spec.ruleName + "' has no flow.");
         }
@@ -161,7 +197,7 @@ public class DecisionDrlGenerator {
         }
 
         Context ctx = new Context(catalogFor(flowId), types, flowCode, flowId, agendaGroup,
-                key.getResultKey(), dataType);
+                key.getResultKey(), dataType, checkTypes);
         String name = ((qualifier == null || qualifier.isBlank()) ? "" : qualifier + "::")
                 + (spec.ruleName == null ? "" : spec.ruleName);
 
@@ -454,15 +490,30 @@ public class DecisionDrlGenerator {
         if (c.field == null || c.field.isBlank()) {
             throw new RuleCompilationException("A condition is missing its field.");
         }
+        if (LIKE.equals(c.operator) || NOT_LIKE.equals(c.operator)) {
+            return likeLeaf(c, ctx);
+        }
+        String op = checkOperator(c.operator);
         Set<String> guards = new LinkedHashSet<>();
         DecisionFieldCatalog field = ctx.catalog.get(c.field);
         String dataType = field != null ? field.getDataType().toUpperCase() : "NUMBER";
-        String left = access(c.field, ctx, guards);
+        Path left = path(c.field, ctx);
+        String leftExpr = read(left, guards);           // left root first: the guard order (and DRL) is as before 4.5.6
 
         String right;
         if (c.valueField != null && !c.valueField.isBlank()) {
-            right = access(c.valueField, ctx, guards);
+            Path other = path(c.valueField, ctx);
+            if (ctx.checkTypes) {
+                // 4.5.6: both sides must be the same kind (number / text / same enum / true-false)
+                ConditionTypes.checkFields(c.field, left.type(), catalogType(c.field, ctx), c.operator,
+                        c.valueField, other.type(), catalogType(c.valueField, ctx));
+            }
+            right = read(other, guards);
         } else {
+            if (ctx.checkTypes) {
+                // 4.5.6: the literal must fit the field's Java type, and the operator the field's kind
+                ConditionTypes.checkLiteral(c.field, left.type(), catalogType(c.field, ctx), c.operator, c.value);
+            }
             right = literal(c, dataType);
         }
 
@@ -471,12 +522,91 @@ public class DecisionDrlGenerator {
             guard.append("this[\"").append(root).append("\"] != null && ");
         }
         // missing data makes the leaf false
-        return "(" + guard + left + " " + checkOperator(c.operator) + " " + right + ")";
+        return "(" + guard + leftExpr + " " + op + " " + right + ")";
     }
 
-    /** One catalog field as a typed map read; records its root as a guard. */
-    private String access(String fieldKey, Context ctx, Set<String> guards) {
-        Path p = path(fieldKey, ctx);
+    /** DATA_TYPE of a catalog field, or null when the key is not in the flow's catalog. */
+    private static String catalogType(String fieldKey, Context ctx) {
+        DecisionFieldCatalog f = ctx.catalog.get(fieldKey);
+        return f == null ? null : f.getDataType();
+    }
+
+    /**
+     * A {@code LIKE} / {@code NOT_LIKE} leaf (4.5.5), against a literal text or (4.5.6) another field:
+     * <pre>
+     *   (this["root"] != null &amp;&amp; DecisionValues.like(this["root"], "rest", "text"))
+     *   (this["a"] != null &amp;&amp; this["b"] != null &amp;&amp; DecisionValues.likeField(this["a"], "restA", this["b"], "restB"))
+     * </pre>
+     * The helper reads the paths null-safely, and the {@code !} markers are dropped (every step is null-safe there),
+     * so no {@code !.} appears inside the call; a null value makes the leaf false.
+     */
+    private String likeLeaf(ConditionLeaf c, Context ctx) {
+        Path p = path(c.field, ctx);
+        if (kindOf(p.type) != Kind.STRING && kindOf(p.type) != Kind.NUMBER) {
+            throw new RuleTypeException("Field \"" + c.field + "\": " + c.operator + " needs a text, enum or number "
+                    + "field, but it is " + ConditionTypes.describe(p.type) + ".");
+        }
+        String fn = LIKE.equals(c.operator) ? "like" : "notLike";
+        if (c.valueField != null && !c.valueField.isBlank()) {
+            Path o = path(c.valueField, ctx);
+            if (kindOf(o.type) != Kind.STRING && kindOf(o.type) != Kind.NUMBER) {
+                throw new RuleTypeException("Condition \"" + c.field + " " + c.operator + " " + c.valueField + "\": "
+                        + c.operator + " needs a text, enum or number field on the right too, but " + c.valueField
+                        + " is " + ConditionTypes.describe(o.type) + ".");
+            }
+            if (ctx.checkTypes) {
+                ConditionTypes.checkFields(c.field, p.type, catalogType(c.field, ctx), c.operator,
+                        c.valueField, o.type, catalogType(c.valueField, ctx));
+            }
+            String guard = "this[\"" + p.root + "\"] != null && "
+                    + (o.root.equals(p.root) ? "" : "this[\"" + o.root + "\"] != null && ");
+            return "(" + guard + "DecisionValues." + fn + "Field(this[\"" + p.root + "\"], \""
+                    + escapeLiteral(p.rest.replace("!", "")) + "\", this[\"" + o.root + "\"], \""
+                    + escapeLiteral(o.rest.replace("!", "")) + "\"))";
+        }
+        String text = likeText(c, p.type);
+        if (ctx.checkTypes) {
+            ConditionTypes.checkCatalog(c.field, p.type, catalogType(c.field, ctx));
+        }
+        return "(this[\"" + p.root + "\"] != null && DecisionValues." + fn
+                + "(this[\"" + p.root + "\"], \"" + escapeLiteral(p.rest.replace("!", "")) + "\", \"" + escapeLiteral(text) + "\"))";
+    }
+
+    /**
+     * Save-time checks of a LIKE / NOT_LIKE leaf against a literal; returns the text to search for: a non-empty
+     * literal text or number (a number is used as its plain digits).
+     */
+    static String likeText(ConditionLeaf c, Class<?> type) {
+        if (!(c.value instanceof String || c.value instanceof Number)) {
+            throw new RuleTypeException("Field \"" + c.field + "\": " + c.operator + " needs a text to search for "
+                    + "(or another field in valueField).");
+        }
+        String text = c.value instanceof Number n ? (String) DecisionValues.as(n, "STRING") : (String) c.value;
+        if (text == null || text.isEmpty()) {
+            throw new RuleTypeException("Field \"" + c.field + "\": " + c.operator + " needs a non-empty text "
+                    + "to search for.");
+        }
+        return text;
+    }
+
+    /** Escape for a string literal inside a DRL constraint: backslash, quote and line breaks / tabs. */
+    static String escapeLiteral(String s) {
+        StringBuilder sb = new StringBuilder();
+        for (char ch : s.toCharArray()) {
+            switch (ch) {
+                case '\\' -> sb.append("\\\\");
+                case '"' -> sb.append("\\\"");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                default -> sb.append(ch);
+            }
+        }
+        return sb.toString();
+    }
+
+    /** A resolved field as a typed map read; records its root as a guard. */
+    private static String read(Path p, Set<String> guards) {
         guards.add(p.root);
         String cast = "((" + p.rootType.getCanonicalName() + ") this[\"" + p.root + "\"])";
         return p.rest.isEmpty() ? cast : cast + "." + p.rest;
@@ -539,7 +669,8 @@ public class DecisionDrlGenerator {
         }
         return switch (operator) {
             case ">", "<", ">=", "<=", "==", "!=" -> operator;
-            default -> throw new RuleCompilationException("Unsupported operator: " + operator);
+            default -> throw new RuleCompilationException("Unsupported operator: " + operator
+                    + " (use > < >= <= == != LIKE NOT_LIKE).");
         };
     }
 
@@ -571,6 +702,6 @@ public class DecisionDrlGenerator {
 
     /** Per-call data: catalog by key, key types, flow, agenda group and the result key being computed. */
     private record Context(Map<String, DecisionFieldCatalog> catalog, Map<String, Class<?>> types, String flowCode,
-                           Long flowId, String agendaGroup, String resultKey, String dataType) {
+                           Long flowId, String agendaGroup, String resultKey, String dataType, boolean checkTypes) {
     }
 }

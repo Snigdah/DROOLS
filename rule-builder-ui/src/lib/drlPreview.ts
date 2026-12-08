@@ -11,12 +11,17 @@ import type {
   BuilderRuleSpec, ConditionNode, ConditionLeaf, FieldCatalogRow,
 } from '../api/ruleEngineApi'
 import { isGroup } from '../api/ruleEngineApi'
-import { fieldByKey, OPERATOR_LABELS } from '../data/catalog'
+import { fieldByKey, OPERATOR_LABELS, isLikeOp, canCompare } from '../data/catalog'
 import type { FlowMeta } from '../data/catalog'
 
 const NEG: Record<string, string> = {
   '>': '<=', '<': '>=', '>=': '<', '<=': '>', '==': '!=', '!=': '==',
+  LIKE: 'NOT_LIKE', NOT_LIKE: 'LIKE',          // 4.5.5
 }
+
+/** Escape a string literal the way the library does for LIKE text (backslash, quote, line breaks, tab). */
+const escapeLit = (s: string): string =>
+  s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')
 
 // ---- normalise ---------------------------------------------------------------
 export function cleanNode(node: ConditionNode): ConditionNode {
@@ -81,6 +86,23 @@ function genNode(node: ConditionNode, fields: FieldCatalogRow[], types: KeyTypes
     const joiner = effective === 'AND' ? ' && ' : ' || '
     return '(' + node.children.map(c => genNode(c, fields, types, negate)).join(joiner) + ')'
   }
+  if (isLikeOp(node.operator)) {
+    // 4.5.5 LIKE / NOT_LIKE -> null-safe helper: (this["root"] != null && RuleOps.like(this["root"], "rest", "text"))
+    // 4.5.6 against another field:  RuleOps.likeField(this["a"], "restA", this["b"], "restB")
+    const split = (key: string) => {
+      const p = (fieldByKey(fields, key)?.drlPath ?? key).trim()
+      const dot = p.indexOf('.')
+      return { root: (dot < 0 ? p : p.slice(0, dot)).replace(/!/g, '').trim(), rest: dot < 0 ? '' : p.slice(dot + 1).replace(/!/g, '') }
+    }
+    const a = split(node.field)
+    const like = (node.operator === 'LIKE') !== negate
+    if (node.valueField) {
+      const b = split(node.valueField)
+      const guard = `this["${a.root}"] != null && ` + (b.root !== a.root ? `this["${b.root}"] != null && ` : '')
+      return `(${guard}RuleOps.${like ? 'likeField' : 'notLikeField'}(this["${a.root}"], "${escapeLit(a.rest)}", this["${b.root}"], "${escapeLit(b.rest)}"))`
+    }
+    return `(this["${a.root}"] != null && RuleOps.${like ? 'like' : 'notLike'}(this["${a.root}"], "${escapeLit(a.rest)}", "${escapeLit(String(node.value ?? ''))}"))`
+  }
   const guards = new Set<string>()
   const left = access(fieldByKey(fields, node.field)?.drlPath ?? node.field, types, guards)
   const right = node.valueField
@@ -123,7 +145,6 @@ export function generateDrl(spec: BuilderRuleSpec, flow: FlowMeta, fields: Field
                             target: DrlTarget = RULE_ENGINE_TARGET): string {
   const name = `${flow.flowCode}.${spec.agendaGroup}::${spec.ruleName?.trim() || 'Untitled rule'}`
   const salience = spec.salience ?? 0
-  const header = `package ${target.drlPackage};\n\nglobal ${target.resultClass} result;\n\n`
   const rules = [
     renderRule(name, spec.agendaGroup, salience, flow.id,
       genNode(spec.conditionTree, fields, types, false), spec.then.decision, spec.then.message),
@@ -132,6 +153,11 @@ export function generateDrl(spec: BuilderRuleSpec, flow: FlowMeta, fields: Field
     rules.push(renderRule(`${name} - otherwise`, spec.agendaGroup, salience, flow.id,
       genNode(spec.conditionTree, fields, types, true), spec.otherwise.decision, spec.otherwise.message))
   }
+  // the library imports the LIKE helper only into a rule that uses it (4.5.5)
+  const usesLike = rules.some(r => r.includes('RuleOps.'))
+  const header = `package ${target.drlPackage};\n\n`
+    + (usesLike ? 'import leads.ruleengine.core.context.RuleOps;\n\n' : '')
+    + `global ${target.resultClass} result;\n\n`
   return header + rules.join('\n\n') + '\n'
 }
 
@@ -146,6 +172,7 @@ export function opLabel(op: string): string {
 
 export function valueLabel(leaf: ConditionLeaf, fields: FieldCatalogRow[]): string {
   if (leaf.valueField) return `the ${fieldByKey(fields, leaf.valueField)?.label ?? leaf.valueField}`
+  if (isLikeOp(leaf.operator)) return `"${leaf.value ?? ''}"`
   const f = fieldByKey(fields, leaf.field)
   const v = leaf.value
   if (typeof v === 'boolean') return v ? 'Yes' : 'No'
@@ -165,6 +192,20 @@ export function validateNode(node: ConditionNode, fields: FieldCatalogRow[]): st
     return null
   }
   if (!node.field) return 'Every condition needs a field.'
+  // 4.5.6 type rules, as far as the catalog tells (the library checks the real Java types on save)
+  const f = fieldByKey(fields, node.field)
+  if (isLikeOp(node.operator) && f?.dataType === 'BOOLEAN') {
+    return `${node.operator} works on text, enum and number fields, not on "${f.label}".`
+  }
+  if (['>', '<', '>=', '<='].includes(node.operator) && f && f.dataType !== 'NUMBER') {
+    return `${node.operator} needs numbers, but "${f.label}" is ${f.dataType}. Use == or != (or LIKE for a text).`
+  }
+  if (node.valueField) {
+    const o = fieldByKey(fields, node.valueField)
+    if (f && o && !canCompare(f, o, node.operator)) {
+      return `"${f.label}" (${f.dataType}) cannot be compared with "${o.label}" (${o.dataType}) - both sides must be the same kind.`
+    }
+  }
   if (!node.valueField && (node.value === undefined || node.value === '')) {
     return `Set a value for "${fieldByKey(fields, node.field)?.label ?? node.field}".`
   }

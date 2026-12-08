@@ -8,6 +8,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * <pre>
  * { "type":"CONDITION", "field":"transaction.amount", "operator":">", "value":5000 }
  * { "type":"CONDITION", "field":"transaction.amount", "operator":">", "valueField":"userLimit.limit" }
+ * { "type":"CONDITION", "field":"transaction.remarks", "operator":"LIKE", "value":"gift" }
  * </pre>
  *
  * @author K M Farhat Snigdah
@@ -18,7 +19,11 @@ public class ConditionLeaf implements ConditionNode {
     /** Field key from DECISION_FIELD_CATALOG, e.g. {@code transaction.amount}. */
     public String field;
 
-    /** One of {@code >, <, >=, <=, ==, !=}. */
+    /**
+     * One of {@code >, <, >=, <=, ==, !=}, or (4.5.5) {@code LIKE} ("contains", case-sensitive, no wildcards) /
+     * {@code NOT_LIKE} ("does not contain") on a text, enum or number field with a non-empty literal {@code value};
+     * a null field makes both false.
+     */
     public String operator;
 
     /** A literal value (number / string / boolean). Ignored when {@code valueField} is set. */

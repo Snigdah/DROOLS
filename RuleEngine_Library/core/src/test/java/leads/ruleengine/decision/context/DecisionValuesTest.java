@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * {@link DecisionValues#as(Object, String)} - converting a computed value to the result key's DATA_TYPE.
@@ -42,5 +44,41 @@ class DecisionValuesTest {
         assertEquals(2.5d, DecisionValues.as(new BigDecimal("2.5"), "DOUBLE"));
         assertNull(DecisionValues.as("abc", "NUMBER"));
         assertNull(DecisionValues.as(1, "BOOLEAN"));
+    }
+
+    // ---- 4.5.5 LIKE / NOT_LIKE ------------------------------------------------------------------
+
+    @Test
+    void likeIsCaseSensitiveContainsAndNullIsFalseForBoth() {
+        assertTrue(DecisionValues.like("Eid gift", "gift"));
+        assertFalse(DecisionValues.like("GIFT", "gift"));
+        assertTrue(DecisionValues.notLike("salary", "gift"));
+        assertFalse(DecisionValues.like(null, "gift"));
+        assertFalse(DecisionValues.notLike(null, "gift"));
+        assertFalse(DecisionValues.like("gift", "g%t"));
+    }
+
+    @Test
+    void likeMatchesNumbersAndEnumsAsText() {
+        assertTrue(DecisionValues.like(new BigDecimal("150000.00"), "150000"));
+        assertFalse(DecisionValues.like(new BigDecimal("150000.00"), ".00"));
+        assertTrue(DecisionValues.like(Tier.GOLD, "OLD"));
+    }
+
+    @Test
+    void likeReadsThePathNullSafely() {
+        assertTrue(DecisionValues.like("text", "", "ex"));
+        assertFalse(DecisionValues.like(null, "a!.b", "x"));
+        assertFalse(DecisionValues.notLike(null, "a!.b", "x"));
+    }
+
+    @Test
+    void likeFieldComparesTwoValues() {
+        assertTrue(DecisionValues.likeField("ATM-02", "", "ATM", ""));
+        assertTrue(DecisionValues.notLikeField("ATM-02", "", "AGENT", ""));
+        assertFalse(DecisionValues.likeField("ATM-02", "", "", ""));
+        assertFalse(DecisionValues.notLikeField("ATM-02", "", "", ""));
+        assertFalse(DecisionValues.likeField(null, "", "ATM", ""));
+        assertTrue(DecisionValues.likeField(new BigDecimal("150000.00"), "", new BigDecimal("1500"), ""));
     }
 }

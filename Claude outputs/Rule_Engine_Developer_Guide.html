@@ -339,7 +339,7 @@ td code{white-space:nowrap}
     <a href="#api" data-view="api">Admin API Reference</a>
   </nav>
   <div class="bar-right">
-    <span class="pill">Version <b>4.5.3</b></span>
+    <span class="pill">Version <b>4.5.6</b></span>
     <span class="pill">Format <b>Single-page HTML</b></span>
   </div>
 </div></header>
@@ -348,12 +348,12 @@ td code{white-space:nowrap}
   <nav class="crumbs" aria-label="Breadcrumb">
     <a href="#about">Documentation</a><span class="sl">/</span>
     <a href="#overview">Rule Engine Library</a><span class="sl">/</span>
-    <span>4.5.3</span><span class="sl">/</span>
+    <span>4.5.6</span><span class="sl">/</span>
     <span class="cur">Developer Guide</span>
   </nav>
   <div class="hero">
     <div class="hero-main">
-      <div class="prodline"><span class="product">Rule Engine Library</span><span class="tag tag-ver">4.5.3</span><span class="tag tag-ok">Current release</span></div>
+      <div class="prodline"><span class="product">Rule Engine Library</span><span class="tag tag-ver">4.5.6</span><span class="tag tag-ok">Current release</span></div>
       <h1>Rule Engine Developer Guide</h1>
       <p class="subtitle">Integrating <code>com.leads:rule-engine</code> (rule engine and decision engine) into a Spring Boot microservice</p>
       <div class="abstract">
@@ -384,7 +384,7 @@ td code{white-space:nowrap}
       <div class="code qs-panel" role="tabpanel" id="qp-1" aria-labelledby="qt-1"><div class="code-head"><span class="file">pom.xml</span><button class="copy" type="button">Copy</button></div><pre>&lt;dependency&gt;
   &lt;groupId&gt;com.leads&lt;/groupId&gt;
   &lt;artifactId&gt;rule-engine&lt;/artifactId&gt;
-  &lt;version&gt;4.5.3&lt;/version&gt;
+  &lt;version&gt;4.5.6&lt;/version&gt;
 &lt;/dependency&gt;</pre></div>
       <div class="code qs-panel" role="tabpanel" id="qp-2" aria-labelledby="qt-2" hidden><div class="code-head"><span class="file">RiskLookupService.java + its rows</span><button class="copy" type="button">Copy</button></div><pre><span class="k">public</span> RiskProfile riskProfile(
         GetProduct product,   <span class="c">// DTO</span>
@@ -457,7 +457,7 @@ Boolean ok = (Boolean)
 <ol><li><a href="#s5-1">5.1. Building the arguments</a></li><li><a href="#s5-2">5.2. Running lookups in parallel</a></li><li><a href="#s5-3">5.3. Skipping lookups no rule reads</a></li><li><a href="#s5-4">5.4. Missing and null data</a></li></ol>
 </li>
 <li class="chap" data-sec="paths"><div class="tocrow"><a href="#paths">Chapter 6. Field paths and the generated condition</a><button class="tg" type="button" aria-expanded="false" aria-label="Show sections of Chapter 6. Field paths and the generated condition"></button></div>
-<ol><li><a href="#s6-1">6.1. Rules for lookup results and field paths</a></li><li><a href="#s6-2">6.2. From catalog path to DRL</a></li><li><a href="#s6-3">6.3. The flow guard</a></li><li><a href="#s6-4">6.4. Save-time checks</a></li></ol>
+<ol><li><a href="#s6-1">6.1. Rules for lookup results and field paths</a></li><li><a href="#s6-2">6.2. From catalog path to DRL</a></li><li><a href="#s6-3">6.3. The flow guard</a></li><li><a href="#s6-4">6.4. Save-time checks</a></li><li><a href="#s6-5">6.5. Operators and type rules</a></li></ol>
 </li>
 <li class="chap" data-sec="runtime"><div class="tocrow"><a href="#runtime">Chapter 7. Runtime changes and caching</a><button class="tg" type="button" aria-expanded="false" aria-label="Show sections of Chapter 7. Runtime changes and caching"></button></div>
 <ol><li><a href="#s7-1">7.1. What happens on a rule save</a></li><li><a href="#s7-2">7.2. Changing lookups and provided values</a></li><li><a href="#s7-3">7.3. Startup checks</a></li><li><a href="#s7-4">7.4. Direct database changes</a></li><li><a href="#s7-5">7.5. Several instances of a service</a></li></ol>
@@ -495,7 +495,7 @@ Boolean ok = (Boolean)
 <li data-sec="glossary"><a href="#glossary">Appendix C. Glossary</a>
 </li>
 <li class="chap" data-sec="release"><div class="tocrow"><a href="#release">Appendix D. Release notes</a><button class="tg" type="button" aria-expanded="false" aria-label="Show sections of Appendix D. Release notes"></button></div>
-<ol><li><a href="#sD-r0">D.1. Version 4.5.3</a></li><li><a href="#sD-r1">D.2. Version 4.5.2</a></li><li><a href="#sD-r2">D.3. Version 4.5.1</a></li><li><a href="#sD-r3">D.4. Version 4.5.0</a></li><li><a href="#sD-r4">D.5. Version 4.4.1</a></li><li><a href="#sD-r5">D.6. Version 4.4.0</a></li><li><a href="#sD-r6">D.7. Version 4.3.0</a></li><li><a href="#sD-1">D.8. Version 4.2.0</a></li><li><a href="#sD-2">D.9. Version 4.1.0</a></li><li><a href="#sD-3">D.10. Version 4.0.1</a></li><li><a href="#sD-4">D.11. Version 4.0.0</a></li><li><a href="#sD-5">D.12. Version 3.0.2</a></li><li><a href="#sD-6">D.13. Version 3.0.1</a></li><li><a href="#sD-7">D.14. Version 3.0.0</a></li></ol>
+<ol><li><a href="#sD-v456">D.1. Version 4.5.6</a></li><li><a href="#sD-v455">D.2. Version 4.5.5</a></li><li><a href="#sD-r0">D.3. Version 4.5.3</a></li><li><a href="#sD-r1">D.4. Version 4.5.2</a></li><li><a href="#sD-r2">D.5. Version 4.5.1</a></li><li><a href="#sD-r3">D.6. Version 4.5.0</a></li><li><a href="#sD-r4">D.7. Version 4.4.1</a></li><li><a href="#sD-r5">D.8. Version 4.4.0</a></li><li><a href="#sD-r6">D.9. Version 4.3.0</a></li><li><a href="#sD-1">D.10. Version 4.2.0</a></li><li><a href="#sD-2">D.11. Version 4.1.0</a></li><li><a href="#sD-3">D.12. Version 4.0.1</a></li><li><a href="#sD-4">D.13. Version 4.0.0</a></li><li><a href="#sD-5">D.14. Version 3.0.2</a></li><li><a href="#sD-6">D.15. Version 3.0.1</a></li><li><a href="#sD-7">D.16. Version 3.0.0</a></li></ol>
 </li>
 <li data-sec="legal"><a href="#legal">Legal notice</a>
 </li>
@@ -610,7 +610,7 @@ Boolean ok = (Boolean)
 <div class="code"><div class="code-head"><span class="lang">xml</span><span class="file">pom.xml</span><button class="copy" type="button">Copy</button></div><pre>&lt;dependency&gt;
     &lt;groupId&gt;com.leads&lt;/groupId&gt;
     &lt;artifactId&gt;rule-engine&lt;/artifactId&gt;
-    &lt;version&gt;4.5.3&lt;/version&gt;
+    &lt;version&gt;4.5.6&lt;/version&gt;
 &lt;/dependency&gt;</pre></div></li>
     <li><p>Create the seven library tables: <code>RULE_FLOW</code>, <code>RULE_GROUP</code>, <code>RULE_DEFINITION</code>, <code>RULE_FIELD_CATALOG</code>, <code>RULE_FLOW_LOOKUP</code>, <code>RULE_FLOW_LOOKUP_PARAM</code> and <code>RULE_FLOW_PROVIDED</code>. Whether you run a script depends on <code>spring.jpa.hibernate.ddl-auto</code>; see <a href="#s2-1">2.1. Database schema</a>.</p></li>
     <li><p>Add the library settings to <code>application.yml</code>.</p>
@@ -1464,18 +1464,82 @@ leaf     : (this["userLimit"] != null &amp;&amp; ((com.leads.transfer.model.User
   <div class="adm note"><span class="ic" aria-hidden="true">i</span><div><div class="t">Note</div><p>The id is the database id of the flow (<code>RULE_FLOW.ID</code>). If a flow is deleted and created again, it gets a new id; its rules are created again with it, so they carry the new id.</p></div></div>
 
   <h3 id="s6-4"><span class="sn">6.4.</span> Save-time checks</h3>
-  <p>Drools does not report a misspelt property behind a cast; the rule would compile and simply never match. The library therefore checks every path itself before it generates the DRL, on save, on preview, at startup and when a rule is switched on.</p>
+  <p>Drools does not report a misspelt property behind a cast; the rule would compile and simply never match. The library therefore checks every path itself before it generates the DRL, on save, on preview, at startup and when a rule is switched on. Since 4.5.6 it also checks the types of both sides of every condition (<a href="#s6-5">6.5</a>). All of these are HTTP 400 with the message below.</p>
   <p class="tcap">Table 6.1. Rejections and their messages</p>
   <div class="tbl"><table>
     <thead><tr><th>Problem</th><th>Message</th></tr></thead>
     <tbody>
       <tr><td>The field's key has no lookup or provided row in the flow</td><td>Field "userLimit.limit" reads root "userLimit", but flow TRANSFER_TRANSACTION has no RULE_FLOW_LOOKUP or RULE_FLOW_PROVIDED row for it. Add one for this root first.</td></tr>
       <tr><td>A property along the path has no public getter</td><td>Field "userLimit.limt": UserLimit has no property "limt".</td></tr>
-      <tr><td>Unknown operator</td><td>Unsupported operator: …</td></tr>
+      <tr><td>Unknown operator</td><td>Unsupported operator: … (use &gt; &lt; &gt;= &lt;= == != LIKE NOT_LIKE).</td></tr>
+      <tr><td>4.5.6: the two sides are not the same kind</td><td>Condition "transaction.amount == transaction.currency": transaction.amount is a number (BigDecimal) but transaction.currency is a text (String) - both sides must be the same kind (…).</td></tr>
+      <tr><td>4.5.6: an order operator on a non-number</td><td>Condition "transaction.currency &gt; "BDT"": &gt; needs numbers, but transaction.currency is a text (String). Use == or != (or LIKE / NOT_LIKE for a text).</td></tr>
+      <tr><td>4.5.6: the literal does not fit the field</td><td>Condition "transaction.cardType == "GOLD"": transaction.cardType is an enum (CardType), so the value must be one of [VISA_GOLD, MASTER_CLASSIC], not "GOLD".</td></tr>
+      <tr><td>4.5.6: catalog <code>DATA_TYPE</code> does not fit the Java property</td><td>Field "transaction.remarks" has DATA_TYPE NUMBER in the field catalog, but its Java property is a text (String). Fix the catalog row: DATA_TYPE STRING (or ENUM with ALLOWED_VALUES).</td></tr>
       <tr><td>The generated DRL does not compile</td><td>The Drools error, with the rule text</td></tr>
     </tbody>
   </table></div>
   <div class="adm warn"><span class="ic" aria-hidden="true">!</span><div><div class="t">Warning</div><p>If you rename a getter or change a lookup's return type, the next startup regenerates every builder rule against the new types. An active rule whose path no longer exists stops startup and is named in the error. Update the catalog <code>drlPath</code> and the rule before you deploy.</p></div></div>
+
+  <h3 id="s6-5"><span class="sn">6.5.</span> Operators and type rules</h3>
+  <p>Both engines use the same condition tree. A <code>CONDITION</code> leaf compares a catalog field with a literal (<code>value</code>) or with another field (<code>valueField</code>). Since 4.5.6 the library checks every leaf on save, preview and when a rule is switched on, against the <strong>real Java type</strong> of each side: the lookup's return type (or <code>PROVIDED_TYPE</code>) walked along the catalog <code>DRL_PATH</code>. The catalog's <code>DATA_TYPE</code> must fit that type too.</p>
+  <p class="tcap">Table 6.2. Kind of a Java type</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Kind</th><th>Java types</th></tr></thead>
+    <tbody>
+      <tr><td>number</td><td><code>BigDecimal</code>, <code>BigInteger</code>, <code>Integer</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>, <code>Short</code>, <code>Byte</code> and their primitives</td></tr>
+      <tr><td>text</td><td><code>String</code> (any <code>CharSequence</code>), <code>Character</code> / <code>char</code></td></tr>
+      <tr><td>enum</td><td>any Java <code>enum</code></td></tr>
+      <tr><td>true/false</td><td><code>Boolean</code> / <code>boolean</code></td></tr>
+      <tr><td>other</td><td>anything else (dates, objects): not checked, generated as before</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tcap">Table 6.3. What a condition may compare</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Operator</th><th>Left field</th><th>Right: literal <code>value</code></th><th>Right: <code>valueField</code></th></tr></thead>
+    <tbody>
+      <tr><td><code>&gt; &lt; &gt;= &lt;=</code></td><td>number</td><td>a number (<code>5000</code> or <code>"5000"</code>)</td><td>a number field</td></tr>
+      <tr><td><code>== !=</code></td><td>number</td><td>a number</td><td>a number field</td></tr>
+      <tr><td><code>== !=</code></td><td>text</td><td>a text (a number is used as text)</td><td>a text field</td></tr>
+      <tr><td><code>== !=</code></td><td>enum</td><td>one of its constants, e.g. <code>"VISA_GOLD"</code></td><td>a field of the <strong>same</strong> enum</td></tr>
+      <tr><td><code>== !=</code></td><td>true/false</td><td><code>true</code> / <code>false</code></td><td>a true/false field</td></tr>
+      <tr><td><code>LIKE NOT_LIKE</code> (4.5.5)</td><td>text, enum, number</td><td>a non-empty text</td><td>(4.5.6) a text, enum or number field</td></tr>
+    </tbody>
+  </table></div>
+  <p>Everything else is refused with HTTP 400 and a message naming the condition (Table 6.1): a number with a text, a true/false with a number, an enum with a text field or another enum, <code>&gt;</code> on a text, <code>true</code> on a number field, an enum value that is not a constant.</p>
+  <p class="hd"><code>LIKE</code> and <code>NOT_LIKE</code></p>
+  <ul>
+    <li><code>LIKE</code> = the field <strong>contains</strong> the text anywhere; <code>NOT_LIKE</code> = it does not. Case-sensitive, no wildcards (<code>%</code> and <code>_</code> are ordinary characters).</li>
+    <li>A number is searched as plain digits (<code>150000.00</code> → <code>"150000"</code>), an enum by its name.</li>
+    <li>A <code>null</code> field (or any step of its path) makes <strong>both</strong> false. Against another field, a null or empty right side also makes both false.</li>
+    <li>Rule engine <code>otherwise</code>: <code>LIKE</code> ↔ <code>NOT_LIKE</code>, as <code>==</code> ↔ <code>!=</code>.</li>
+    <li>Written with an underscore, because <code>ALLOWED_OPS</code> is split on spaces and commas.</li>
+  </ul>
+<div class="code"><div class="code-head"><span class="lang">json</span><span class="file">LIKE against a text and against another field</span><button class="copy" type="button">Copy</button></div><pre>{ &quot;type&quot;: &quot;CONDITION&quot;, &quot;field&quot;: &quot;transaction.remarks&quot;, &quot;operator&quot;: &quot;LIKE&quot;, &quot;value&quot;: &quot;gift&quot; }
+{ &quot;type&quot;: &quot;CONDITION&quot;, &quot;field&quot;: &quot;transaction.remarks&quot;, &quot;operator&quot;: &quot;LIKE&quot;, &quot;valueField&quot;: &quot;userLimit.currency&quot; }</pre></div>
+  <p class="tcap">Table 6.4. Seeding a catalog field: <code>DATA_TYPE</code> by Java kind</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Java kind</th><th><code>DATA_TYPE</code></th><th><code>ALLOWED_VALUES</code></th><th>Typical <code>ALLOWED_OPS</code></th></tr></thead>
+    <tbody>
+      <tr><td>number</td><td><code>NUMBER</code></td><td>-</td><td><code>&gt; &lt; &gt;= &lt;= == !=</code></td></tr>
+      <tr><td>number used as a 1/0 flag (e.g. <code>Integer drRes</code>)</td><td><code>BOOLEAN</code></td><td><code>Yes (1), No (0)</code></td><td><code>==</code></td></tr>
+      <tr><td>text</td><td><code>STRING</code>, or <code>ENUM</code> for a fixed list</td><td><code>ENUM</code>: the list, e.g. <code>BDT, USD, EUR</code></td><td><code>== !=</code> (+ <code>LIKE NOT_LIKE</code>)</td></tr>
+      <tr><td>enum</td><td><code>ENUM</code> (or <code>STRING</code>)</td><td>the enum's constant names</td><td><code>== !=</code> (+ <code>LIKE NOT_LIKE</code>)</td></tr>
+      <tr><td>true/false</td><td><code>BOOLEAN</code></td><td><code>Yes (true), No (false)</code></td><td><code>==</code></td></tr>
+    </tbody>
+  </table></div>
+  <p class="hd">Procedure: seed a field correctly</p>
+  <ol class="steps">
+    <li><p>Find the Java type of the property: the lookup method's return type (or <code>PROVIDED_TYPE</code>), then each getter along <code>DRL_PATH</code> (<code>userLimit!.limit</code> → <code>UserLimit.getLimit()</code> → <code>BigDecimal</code>).</p></li>
+    <li><p>Pick <code>DATA_TYPE</code> and <code>ALLOWED_VALUES</code> from Table 6.4. A <code>Boolean</code> (<code>Yes (true), No (false)</code>) and an <code>Integer</code> flag (<code>Yes (1), No (0)</code>) are both <code>BOOLEAN</code> in the catalog, but they are <strong>not</strong> comparable with each other.</p></li>
+    <li><p>List in <code>ALLOWED_OPS</code> only the operators the kind supports: <code>&gt; &lt; &gt;= &lt;=</code> for numbers only, <code>LIKE NOT_LIKE</code> for text, enum and number.</p></li>
+    <li><p>Field-to-field rules: both fields must be the same kind (for enums, the same enum class).</p></li>
+    <li><p>Save one rule that uses the field (builder, admin API or <code>POST /admin/rules/preview</code>): a wrong row is reported at once with a message from Table 6.1. Rows inserted by SQL are checked when a rule using them is saved.</p></li>
+  </ol>
+<div class="code"><div class="code-head"><span class="lang">sql</span><span class="file">a text field with LIKE (decision engine: DECISION_FIELD_CATALOG / DECISION_FLOW)</span><button class="copy" type="button">Copy</button></div><pre>INSERT INTO RULE_FIELD_CATALOG (ID, FLOW_ID, FIELD_KEY, LABEL, DATA_TYPE, DRL_PATH, ALLOWED_OPS, ALLOWED_VALUES)
+VALUES (RULE_FIELD_CATALOG_SEQ.NEXTVAL, (SELECT ID FROM RULE_FLOW WHERE FLOW_CODE = 'TRANSFER_TRANSACTION'),
+        'transaction.remarks', 'Remarks', 'STRING', 'transaction.remarks', '== != LIKE NOT_LIKE', NULL);</pre></div>
+  <div class="adm note"><span class="ic" aria-hidden="true">i</span><div><div class="t">Note</div><p>Rules stored before 4.5.6 that break these rules do not stop the service: at startup, on a full reload and on a group rename they are logged as a WARN and generated as before (<a href="#s7-3">7.3</a>). Saving or switching on such a rule later needs the types fixed.</p></div></div>
 </section>
 
 <!-- ============ 7 RUNTIME ============ -->
@@ -1515,7 +1579,7 @@ leaf     : (this["userLimit"] != null &amp;&amp; ((com.leads.transfer.model.User
   <h3 id="s7-3"><span class="sn">7.3.</span> Startup checks</h3>
   <ol class="steps">
     <li><p><strong>Lookup registry.</strong> Every lookup and provided row is resolved. If any row is invalid, the service <strong>refuses to start</strong>, with one message that lists every invalid row.</p></li>
-    <li><p><strong>Builder rules regenerated.</strong> Every builder rule's DRL is regenerated from its stored condition tree against the current Java types, and saved only when it changed. An <strong>active</strong> rule that cannot be generated stops startup; an inactive one is only logged.</p></li>
+    <li><p><strong>Builder rules regenerated.</strong> Every builder rule's DRL is regenerated from its stored condition tree against the current Java types, and saved only when it changed. An <strong>active</strong> rule that cannot be generated stops startup; an inactive one is only logged. Since 4.5.6 a rule that breaks <strong>only</strong> the type rules of <a href="#s6-5">6.5</a> does not stop startup: it is logged as a WARN (<code>Rule 12 ('…', FLOW.GROUP) breaks the 4.5.6 type rules and is kept as it is: …</code>) and generated as before.</p></li>
     <li><p><strong>Required data, routing and rule base</strong> are built from the tables.</p></li>
   </ol>
   <div class="adm note"><span class="ic" aria-hidden="true">i</span><div><div class="t">Note</div><p>Switching a rule on also regenerates its DRL first, so a rule that was off while lookups changed is checked against the current rows before it can run.</p></div></div>
@@ -1574,7 +1638,7 @@ leaf     : (this["userLimit"] != null &amp;&amp; ((com.leads.transfer.model.User
   <p class="hd">Procedure</p>
   <ol class="steps">
     <li><p><strong>Upgrade the schema.</strong> Run <code>V4_0_0__rule_flow_lookup.sql</code>, <code>V4_1_0__rule_flow_provided.sql</code>, then <code>V4_2_0__rule_flow_lookup_param.sql</code> (<a href="#s2-3">2.3</a>).</p></li>
-    <li><p><strong>Change the dependency</strong> to <code>4.5.3</code> and remove <code>rule-engine.required-data.*</code> from your YAML.</p></li>
+    <li><p><strong>Change the dependency</strong> to <code>4.5.6</code> and remove <code>rule-engine.required-data.*</code> from your YAML.</p></li>
     <li><p><strong>Turn each lookup in <code>buildContext()</code> into a lookup method</strong> (<a href="#s3-2">3.2</a>), a <code>RULE_FLOW_LOOKUP</code> row and its <code>RULE_FLOW_LOOKUP_PARAM</code> rows. A method can take the values it needs directly, so many lookups need no new DTO. Values your service already holds become <code>RULE_FLOW_PROVIDED</code> rows. Make each <code>TARGET_NAME</code> equal the root your catalog paths already use (<code>transaction</code>, <code>userLimit</code>, …), so the existing fields and rules keep working.</p></li>
     <li><p><strong>Replace the call.</strong> Change <code>ruleEngine.execute(context, X.class)</code> to <code>ruleEngine.execute(request)</code> (or <code>execute(request, provided)</code>), and delete the context class, <code>buildContext()</code> and any <code>requiredData()</code> or <code>needs()</code> code.</p></li>
     <li><p><strong>Rebuild hand-written DRL rules</strong> in the Rule Builder, or deactivate them. They are kept in the table but never fire.</p></li>
@@ -1596,7 +1660,7 @@ leaf     : (this["userLimit"] != null &amp;&amp; ((com.leads.transfer.model.User
   <h3 id="s9-1"><span class="sn">9.1.</span> Upgrading from 4.0, 4.1 or 4.2</h3>
   <ol class="steps">
     <li><p>Run the schema scripts your version still needs (Table 2.5). From 4.2.0 on, the rule-engine schema is unchanged.</p></li>
-    <li><p>Change the dependency to <code>4.5.3</code>. For the rule engine, 4.3.0 to 4.5.3 change nothing in your code, your rules or the admin API. The only new rule-engine setting is <code>rule-engine.enabled</code> (default <code>true</code>).</p></li>
+    <li><p>Change the dependency to <code>4.5.6</code>. For the rule engine, 4.3.0 to 4.5.6 change nothing in your code or the admin API; 4.5.5 adds the <code>LIKE</code> / <code>NOT_LIKE</code> operators and 4.5.6 checks condition types on save (<a href="#s6-5">6.5</a>) - rules stored earlier keep working. The only new rule-engine setting is <code>rule-engine.enabled</code> (default <code>true</code>).</p></li>
     <li><p>Check the points of <a href="#s2-4">2.4. Before you go live</a>.</p></li>
     <li><p>To use the decision engine, follow Part II from <a href="#dec-install">Chapter 11</a>; a decision schema from 4.3 to 4.5.1 is upgraded with <a href="#s11-3">11.3</a>. Services that leave it off read no <code>DECISION_*</code> table.</p></li>
   </ol>
@@ -1680,7 +1744,7 @@ leaf     : (this["userLimit"] != null &amp;&amp; ((com.leads.transfer.model.User
 
   <p class="hd">Prerequisites</p>
   <ul>
-    <li>The library dependency <code>com.leads:rule-engine</code> at <strong>4.5.3</strong>, Spring Boot <strong>3.5.x</strong> and Java <strong>21</strong> (<a href="#install">Chapter 2</a>).</li>
+    <li>The library dependency <code>com.leads:rule-engine</code> at <strong>4.5.6</strong>, Spring Boot <strong>3.5.x</strong> and Java <strong>21</strong> (<a href="#install">Chapter 2</a>).</li>
     <li>Your own <code>@EntityScan</code> and <code>@EnableJpaRepositories</code> (<a href="#s2-4">2.4</a>).</li>
     <li>A database schema where the service can have eight more tables (Oracle).</li>
   </ul>
@@ -1691,7 +1755,7 @@ leaf     : (this["userLimit"] != null &amp;&amp; ((com.leads.transfer.model.User
 <div class="code"><div class="code-head"><span class="lang">xml</span><span class="file">pom.xml</span><button class="copy" type="button">Copy</button></div><pre>&lt;dependency&gt;
     &lt;groupId&gt;com.leads&lt;/groupId&gt;
     &lt;artifactId&gt;rule-engine&lt;/artifactId&gt;
-    &lt;version&gt;4.5.3&lt;/version&gt;
+    &lt;version&gt;4.5.6&lt;/version&gt;
 &lt;/dependency&gt;</pre></div></li>
     <li><p>Create the eight decision tables: <code>DECISION_FLOW</code>, <code>DECISION_GROUP</code>, <code>DECISION_DEFINITION</code>, <code>DECISION_FIELD_CATALOG</code>, <code>DECISION_FLOW_LOOKUP</code>, <code>DECISION_FLOW_LOOKUP_PARAM</code>, <code>DECISION_FLOW_PROVIDED</code> and <code>DECISION_FLOW_RESULT</code>. See <a href="#s11-1">11.1. Database schema</a>.</p></li>
     <li><p>Switch the engine on in <code>application.yml</code>.</p>
@@ -1999,7 +2063,7 @@ CREATE INDEX IX_DEC_DEFINITION_RESULT ON DECISION_DEFINITION (RESULT_ID);</pre><
       <tr><td>4.3.x or 4.4.0</td><td>Steps 1, 2 and 3 below</td><td>Creates <code>DECISION_FLOW_RESULT</code>, adds <code>DECISION_DEFINITION.RESULT_ID</code> with its foreign key and index</td></tr>
       <tr><td>4.4.1</td><td>Steps 2 and 3</td><td>Adds <code>RESULT_ID</code> with its foreign key and index</td></tr>
       <tr><td>4.5.0 or 4.5.1</td><td>Step 4</td><td>Replaces the unique constraint on <code>RESULT_ID</code> with a plain index, so a key can have several rules (one active)</td></tr>
-      <tr><td>4.5.2 or 4.5.3</td><td>Nothing</td><td>Up to date</td></tr>
+      <tr><td>4.5.2 to 4.5.6</td><td>Nothing</td><td>Up to date</td></tr>
     </tbody>
   </table></div>
 <div class="code tall"><div class="code-head"><span class="lang">sql</span><span class="file">decision schema upgrade to 4.5.2 (Oracle)</span><button class="copy" type="button">Copy</button></div><pre><span class="c">-- Step 1 (4.3.x / 4.4.0): the result keys table</span>
@@ -2229,7 +2293,7 @@ COMMIT;</pre></div></li>
   </ul>
 
   <h3 id="s13-3"><span class="sn">13.3.</span> Conditions</h3>
-  <p>Branch conditions (<code>when</code>) and <code>CONDITION</code> values use the same condition tree as rule-engine rules (<a href="#paths">Chapter 6</a>): a <code>CONDITION</code> leaf compares a catalog field with a literal (<code>value</code>) or with another field (<code>valueField</code>) using <code>&gt; &lt; &gt;= &lt;= == !=</code>, and a <code>GROUP</code> combines children with <code>AND</code> or <code>OR</code> to any depth. Missing data makes a condition false, so the next branch is tried, like a Java <code>else if</code>.</p>
+  <p>Branch conditions (<code>when</code>) and <code>CONDITION</code> values use the same condition tree as rule-engine rules (<a href="#paths">Chapter 6</a>): a <code>CONDITION</code> leaf compares a catalog field with a literal (<code>value</code>) or with another field (<code>valueField</code>) using <code>&gt; &lt; &gt;= &lt;= == !=</code> or (4.5.5) <code>LIKE NOT_LIKE</code>, with the type rules of <a href="#s6-5">6.5</a> (4.5.6), and a <code>GROUP</code> combines children with <code>AND</code> or <code>OR</code> to any depth. Missing data makes a condition false, so the next branch is tried, like a Java <code>else if</code>.</p>
 <div class="code"><div class="code-head"><span class="lang">json</span><span class="file">a leaf against another field</span><button class="copy" type="button">Copy</button></div><pre>{ &quot;type&quot;: &quot;CONDITION&quot;, &quot;field&quot;: &quot;application.requestedLimit&quot;, &quot;operator&quot;: &quot;&lt;=&quot;, &quot;valueField&quot;: &quot;cardOffer.maxLimit&quot; }</pre></div>
 
   <h3 id="s13-4"><span class="sn">13.4.</span> Data types and save-time checks</h3>
@@ -2672,12 +2736,26 @@ BigDecimal fee   = (BigDecimal) out.get(<span class="s">"annualFee"</span>);
 <section id="release">
   <h2><span class="chap">Appendix D.</span> Release notes</h2>
   <p class="intro">Changes by library version.</p>
-  <h3 id="sD-r0"><span class="sn">D.1.</span> Version 4.5.3</h3>
+  <h3 id="sD-v456"><span class="sn">D.1.</span> Version 4.5.6</h3>
+  <ul>
+    <li>Both engines: type rules for conditions, checked on save, preview and when a rule is switched on (<a href="#s6-5">6.5</a>). Field-to-field only between the same kind (number, text, the same enum, true/false); a literal must fit its field; <code>&gt; &lt; &gt;= &lt;=</code> need numbers; the catalog <code>DATA_TYPE</code> must fit the Java property. A violation is HTTP 400 (<code>RuleTypeException</code>, a subclass of <code>RuleCompilationException</code>) with a message naming the condition.</li>
+    <li><code>LIKE</code> / <code>NOT_LIKE</code> may also compare with another text, enum or number field (<code>valueField</code>).</li>
+    <li>Rules stored earlier that break the type rules keep working: at startup, on a full reload and on a group rename they are logged as a WARN and generated as before.</li>
+    <li>No database change. Valid rules generate exactly as before.</li>
+  </ul>
+  <h3 id="sD-v455"><span class="sn">D.2.</span> Version 4.5.5</h3>
+  <ul>
+    <li>Both engines: new condition operators <code>LIKE</code> (contains) and <code>NOT_LIKE</code> (does not contain): case-sensitive, no wildcards, on text, enum and number fields; a null field makes both false; the rule-engine <code>otherwise</code> swaps them. Offer them per field in <code>ALLOWED_OPS</code>.</li>
+    <li>Generated as calls to the null-safe helpers <code>RuleOps</code> (rule engine) and <code>DecisionValues</code> (decision engine); a rule-engine DRL imports <code>RuleOps</code> only when it uses them, so other rules' DRL is unchanged.</li>
+    <li>4.5.4 was not released (the version number was already taken in the repository).</li>
+    <li>No database change.</li>
+  </ul>
+  <h3 id="sD-r0"><span class="sn">D.3.</span> Version 4.5.3</h3>
   <ul>
     <li>Decision engine: new helper <code>leads.ruleengine.decision.context.DecisionResults</code>. <code>fill(out, target)</code> copies the result map of <code>decisionEngine.execute(..)</code> into your own object by property name; <code>to(out, Type.class)</code> creates the object first (public no-argument constructor). Keys without a property are ignored; a property of another type than its key throws <code>IllegalArgumentException</code> (14.1).</li>
     <li>No database change. No change to existing behaviour or the admin API. Rule engine: no change.</li>
   </ul>
-  <h3 id="sD-r1"><span class="sn">D.2.</span> Version 4.5.2</h3>
+  <h3 id="sD-r1"><span class="sn">D.4.</span> Version 4.5.2</h3>
   <ul>
     <li>Decision engine: a result key may have several rules, but only one active. Saving a new rule or switching a rule on while another active rule computes the key returns 409; the check runs again on final approval and at startup.</li>
     <li>Saving an existing decision rule keeps its on/off state.</li>
@@ -2685,33 +2763,33 @@ BigDecimal fee   = (BigDecimal) out.get(<span class="s">"annualFee"</span>);
     <li>Database change (decision engine): drop <code>UK_DEC_DEFINITION_RESULT</code>, add <code>IX_DEC_DEFINITION_RESULT</code> (<a href="#s11-3">11.3</a>).</li>
     <li>Rule engine: no change.</li>
   </ul>
-  <h3 id="sD-r2"><span class="sn">D.3.</span> Version 4.5.1</h3>
+  <h3 id="sD-r2"><span class="sn">D.5.</span> Version 4.5.1</h3>
   <ul>
     <li>Decision engine: a STRING result key also takes a number (calculation, numeric field or literal) or true/false, written as plain text without trailing zeros.</li>
     <li>No database change. Rule engine: no change.</li>
   </ul>
-  <h3 id="sD-r3"><span class="sn">D.4.</span> Version 4.5.0</h3>
+  <h3 id="sD-r3"><span class="sn">D.6.</span> Version 4.5.0</h3>
   <ul>
     <li><strong>Breaking for the decision engine:</strong> decision rules return values. <code>decisionEngine.execute(…)</code> returns <code>Map&lt;String, Object&gt;</code>; <code>DecisionResult</code>, block/allow and salience are gone.</li>
     <li>A decision rule computes one result key: IF / ELSE IF / ELSE branches or a direct value; value kinds <code>LITERAL</code>, <code>FIELD</code>, <code>OP</code>, <code>CONDITION</code>.</li>
     <li>Database change: <code>DECISION_DEFINITION.RESULT_ID</code> → <code>DECISION_FLOW_RESULT</code>.</li>
     <li>Rule engine: no change.</li>
   </ul>
-  <h3 id="sD-r4"><span class="sn">D.5.</span> Version 4.4.1</h3>
+  <h3 id="sD-r4"><span class="sn">D.7.</span> Version 4.4.1</h3>
   <ul>
     <li>Decision engine: new table <code>DECISION_FLOW_RESULT</code> (a flow's result keys and data types) and <code>GET /admin/decision/flows/{flowCode}/results</code>.</li>
   </ul>
-  <h3 id="sD-r5"><span class="sn">D.6.</span> Version 4.4.0</h3>
+  <h3 id="sD-r5"><span class="sn">D.8.</span> Version 4.4.0</h3>
   <ul>
     <li>Master switch <code>rule-engine.enabled</code> (default <code>true</code>), the twin of <code>decision-engine.enabled</code>: a service can run either engine, or both.</li>
     <li>No database change.</li>
   </ul>
-  <h3 id="sD-r6"><span class="sn">D.7.</span> Version 4.3.0</h3>
+  <h3 id="sD-r6"><span class="sn">D.9.</span> Version 4.3.0</h3>
   <ul>
     <li>A second, independent engine: <code>DecisionExecutionService</code> on its own <code>DECISION_*</code> tables, admin API <code>/admin/decision/**</code> and approval (<code>decision-engine.approval.*</code>, checker <code>/decision-engine/ApprovalRegister</code>). Off by default (<code>decision-engine.enabled</code>).</li>
     <li>Database change: <code>decision-schema-oracle.sql</code>, only for services that switch the decision engine on.</li>
   </ul>
-  <h3 id="sD-1"><span class="sn">D.8.</span> Version 4.2.0</h3>
+  <h3 id="sD-1"><span class="sn">D.10.</span> Version 4.2.0</h3>
   <ul>
     <li>Lookup methods take any number of parameters: DTOs, single values, a mix of both, or none. Each parameter is a row of the new table <code>RULE_FLOW_LOOKUP_PARAM</code> (<code>PARAM_POSITION</code>, <code>PARAM_TYPE</code>, <code>SOURCE_PROPERTY</code>); <code>RULE_FLOW_LOOKUP.PARAM_DTO</code> is removed.</li>
     <li>The method is found by name and exact parameter types, so overloads can be registered.</li>
@@ -2719,20 +2797,20 @@ BigDecimal fee   = (BigDecimal) out.get(<span class="s">"annualFee"</span>);
     <li>A lookup method returning a primitive is read as its wrapper type in the generated DRL.</li>
     <li>Database change: run <code>V4_2_0__rule_flow_lookup_param.sql</code>; every existing lookup keeps working as one DTO parameter.</li>
   </ul>
-  <h3 id="sD-2"><span class="sn">D.9.</span> Version 4.1.0</h3>
+  <h3 id="sD-2"><span class="sn">D.11.</span> Version 4.1.0</h3>
   <ul>
     <li>Provided values have their own table, <code>RULE_FLOW_PROVIDED</code> (<code>TARGET_NAME</code>, <code>PROVIDED_TYPE</code>). <code>RULE_FLOW_LOOKUP</code> holds lookups only; its <code>PROVIDED_TYPE</code> column and <code>CK_RULE_FLOW_LOOKUP_KIND</code> constraint are removed.</li>
     <li>The two tables share one key space per flow.</li>
     <li>New endpoints <code>GET</code>/<code>POST /admin/flows/{flowCode}/provided</code> and <code>DELETE /admin/provided/{id}</code>. The lookup endpoints accept lookups only.</li>
     <li>Database change: run <code>V4_1_0__rule_flow_provided.sql</code>; it moves existing provided rows.</li>
   </ul>
-  <h3 id="sD-3"><span class="sn">D.10.</span> Version 4.0.1</h3>
+  <h3 id="sD-3"><span class="sn">D.12.</span> Version 4.0.1</h3>
   <ul>
     <li>Every generated rule checks <code>this["#flow"]</code>, so rules of one flow never fire for another flow's request, even when both have a group with the same code.</li>
     <li>Switching a rule on regenerates its DRL first.</li>
     <li>No database change.</li>
   </ul>
-  <h3 id="sD-4"><span class="sn">D.11.</span> Version 4.0.0</h3>
+  <h3 id="sD-4"><span class="sn">D.13.</span> Version 4.0.0</h3>
   <ul>
     <li>Dynamic context: <code>execute(request)</code> and <code>execute(request, provided)</code>. The library builds the context from <code>RULE_FLOW_LOOKUP</code> rows, running lookups in parallel on virtual threads.</li>
     <li>Lookups the active rules do not read are skipped (<code>rule-engine.lookups.skip-unused</code>).</li>
@@ -2741,15 +2819,15 @@ BigDecimal fee   = (BigDecimal) out.get(<span class="s">"annualFee"</span>);
     <li>Removed: <code>execute(context, X.class)</code>, <code>requiredData(…)</code>, <code>rule-engine.required-data.*</code>, hand-written DRL rules.</li>
     <li>Database change: run <code>V4_0_0__rule_flow_lookup.sql</code>.</li>
   </ul>
-  <h3 id="sD-5"><span class="sn">D.12.</span> Version 3.0.2</h3>
+  <h3 id="sD-5"><span class="sn">D.14.</span> Version 3.0.2</h3>
   <ul>
     <li><code>RuleResult</code>: <code>execute(…)</code> returns the decision. Generated rules write it through the <code>result</code> global.</li>
   </ul>
-  <h3 id="sD-6"><span class="sn">D.13.</span> Version 3.0.1</h3>
+  <h3 id="sD-6"><span class="sn">D.15.</span> Version 3.0.1</h3>
   <ul>
     <li><code>requiredData(…)</code>, <code>RequiredData.needs(root)</code> and <code>GET /admin/flows/{flowCode}/required-data</code>.</li>
   </ul>
-  <h3 id="sD-7"><span class="sn">D.14.</span> Version 3.0.0</h3>
+  <h3 id="sD-7"><span class="sn">D.16.</span> Version 3.0.0</h3>
   <ul>
     <li>Four-table schema, active flags on flows, groups and rules, shared groups and shared catalog fields.</li>
   </ul>
@@ -2773,12 +2851,12 @@ BigDecimal fee   = (BigDecimal) out.get(<span class="s">"annualFee"</span>);
   <nav class="crumbs" aria-label="Breadcrumb">
     <a href="#guide">Documentation</a><span class="sl">/</span>
     <a href="#guide">Rule Engine Library</a><span class="sl">/</span>
-    <span>4.5.3</span><span class="sl">/</span>
+    <span>4.5.6</span><span class="sl">/</span>
     <span class="cur">Admin API Reference</span>
   </nav>
   <div class="hero hero-api">
     <div class="hero-main">
-      <div class="prodline"><span class="product">Rule Engine Library</span><span class="tag tag-ver">4.5.3</span><span class="tag tag-ok">Current release</span></div>
+      <div class="prodline"><span class="product">Rule Engine Library</span><span class="tag tag-ver">4.5.6</span><span class="tag tag-ok">Current release</span></div>
       <h1>Rule Engine Admin API Reference</h1>
       <p class="subtitle">REST endpoints for managing flows, context sources, groups, rules and catalog fields of the rule engine and the decision engine at runtime</p>
       <div class="abstract">
@@ -3717,7 +3795,7 @@ BigDecimal fee   = (BigDecimal) out.get(<span class="s">"annualFee"</span>);
 <div class="schema" id="s-BuilderRuleSpec"><h3><span class="sn">9.16.</span> <code>BuilderRuleSpec</code></h3><p>A builder rule. Send it to the preview endpoint as JSON, or inside <code>sourceJson</code> as a string.</p><div class="tbl"><table><thead><tr><th>Field</th><th>Type</th><th></th><th>Description</th></tr></thead><tbody><tr><td><code>ruleName</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Rule name.</td></tr><tr><td><code>flow</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Flow code; supplies the context keys, their Java types and the flow id for the <code>#flow</code> guard.</td></tr><tr><td><code>agendaGroup</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Group code the rule belongs to.</td></tr><tr><td><code>salience</code></td><td class="ty">integer</td><td><span class=opt>Optional</span></td><td>Priority inside the group; higher runs first. Default 0.</td></tr><tr><td><code>conditionTree</code></td><td class="ty">ConditionNode</td><td><span class=req>Required</span></td><td>Root of the condition tree.</td></tr><tr><td><code>then</code></td><td class="ty">Outcome</td><td><span class=req>Required</span></td><td><code>{ "decision": "block" | "allow", "message": string }</code>.</td></tr><tr><td><code>otherwise</code></td><td class="ty">Outcome</td><td><span class=opt>Optional</span></td><td>Optional else branch, generated as a second rule with the negated tree.</td></tr></tbody></table></div></div>
 <div class="schema" id="s-ConditionNode"><h3><span class="sn">9.17.</span> <code>ConditionNode</code></h3><p>A node of the condition tree: either a group or a condition. Groups nest to a depth of 10.</p><div class="tbl"><table><thead><tr><th>Field</th><th>Type</th><th></th><th>Description</th></tr></thead><tbody><tr><td><code>type</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td><code>GROUP</code> or <code>CONDITION</code>.</td></tr><tr><td><code>operator</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Group: <code>AND</code> or <code>OR</code>. Condition: <code>&gt; &lt; &gt;= &lt;= == !=</code>.</td></tr><tr><td><code>children</code></td><td class="ty">ConditionNode[]</td><td><span class=opt>Optional</span></td><td>Group only: child nodes, at least one.</td></tr><tr><td><code>field</code></td><td class="ty">string</td><td><span class=opt>Optional</span></td><td>Condition only: catalog field key, e.g. <code>transaction.amount</code>.</td></tr><tr><td><code>value</code></td><td class="ty">any</td><td><span class=opt>Optional</span></td><td>Condition only: literal to compare with.</td></tr><tr><td><code>valueField</code></td><td class="ty">string</td><td><span class=opt>Optional</span></td><td>Condition only: compare with another field instead of a literal.</td></tr></tbody></table></div></div>
 <div class="schema" id="s-RulePreviewResponse"><h3><span class="sn">9.18.</span> <code>RulePreviewResponse</code></h3><p>Result of a preview.</p><div class="tbl"><table><thead><tr><th>Field</th><th>Type</th><th></th><th>Description</th></tr></thead><tbody><tr><td><code>drl</code></td><td class="ty">string</td><td><span class=opt>Optional</span></td><td>Generated DRL, or <code>null</code> if generation failed.</td></tr><tr><td><code>valid</code></td><td class="ty">boolean</td><td><span class=req>Required</span></td><td>Whether the DRL compiles.</td></tr><tr><td><code>error</code></td><td class="ty">string</td><td><span class=opt>Optional</span></td><td>Compile or generation error.</td></tr></tbody></table></div></div>
-<div class="schema" id="s-FieldRequest"><h3><span class="sn">9.19.</span> <code>FieldRequest</code></h3><p>Body of <code>POST /admin/fields</code>.</p><div class="tbl"><table><thead><tr><th>Field</th><th>Type</th><th></th><th>Description</th></tr></thead><tbody><tr><td><code>flowCode</code></td><td class="ty">string</td><td><span class=opt>Optional</span></td><td>Owning flow. Omit for a shared field.</td></tr><tr><td><code>fieldKey</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Key rule authors pick, e.g. <code>userLimit.limit</code>.</td></tr><tr><td><code>label</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Display name.</td></tr><tr><td><code>dataType</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td><code>NUMBER</code>, <code>ENUM</code>, <code>BOOLEAN</code> or <code>STRING</code>.</td></tr><tr><td><code>drlPath</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Path starting with a context key, e.g. <code>userLimit.limit</code>. Use <code>!.</code> after nested values that can be null.</td></tr><tr><td><code>allowedOps</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Space-separated operators, e.g. <code>&gt; &lt; &gt;= &lt;= == !=</code>.</td></tr><tr><td><code>allowedValues</code></td><td class="ty">string</td><td><span class=opt>Optional</span></td><td>For <code>ENUM</code>: comma-separated values.</td></tr></tbody></table></div></div>
+<div class="schema" id="s-FieldRequest"><h3><span class="sn">9.19.</span> <code>FieldRequest</code></h3><p>Body of <code>POST /admin/fields</code>.</p><div class="tbl"><table><thead><tr><th>Field</th><th>Type</th><th></th><th>Description</th></tr></thead><tbody><tr><td><code>flowCode</code></td><td class="ty">string</td><td><span class=opt>Optional</span></td><td>Owning flow. Omit for a shared field.</td></tr><tr><td><code>fieldKey</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Key rule authors pick, e.g. <code>userLimit.limit</code>.</td></tr><tr><td><code>label</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Display name.</td></tr><tr><td><code>dataType</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td><code>NUMBER</code>, <code>ENUM</code>, <code>BOOLEAN</code> or <code>STRING</code>.</td></tr><tr><td><code>drlPath</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Path starting with a context key, e.g. <code>userLimit.limit</code>. Use <code>!.</code> after nested values that can be null.</td></tr><tr><td><code>allowedOps</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Space-separated operators, e.g. <code>&gt; &lt; &gt;= &lt;= == !=</code>; 4.5.5 adds <code>LIKE NOT_LIKE</code>. Only operators the field's kind supports (<a href="#s6-5">6.5</a>).</td></tr><tr><td><code>allowedValues</code></td><td class="ty">string</td><td><span class=opt>Optional</span></td><td>For <code>ENUM</code>: comma-separated values.</td></tr></tbody></table></div></div>
 <div class="schema" id="s-RuleFieldCatalog"><h3><span class="sn">9.20.</span> <code>RuleFieldCatalog</code></h3><p>A catalog field as stored.</p><div class="tbl"><table><thead><tr><th>Field</th><th>Type</th><th></th><th>Description</th></tr></thead><tbody><tr><td><code>id</code></td><td class="ty">integer</td><td><span class=req>Required</span></td><td>Field id.</td></tr><tr><td><code>flow</code></td><td class="ty">object</td><td><span class=opt>Optional</span></td><td>Owning flow, or <code>null</code> when shared.</td></tr><tr><td><code>fieldKey</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Field key.</td></tr><tr><td><code>label</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Display name.</td></tr><tr><td><code>dataType</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Data type.</td></tr><tr><td><code>drlPath</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Path starting with a context key.</td></tr><tr><td><code>allowedOps</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Allowed operators.</td></tr><tr><td><code>allowedValues</code></td><td class="ty">string</td><td><span class=opt>Optional</span></td><td>Enum values.</td></tr></tbody></table></div></div>
 <div class="schema" id="s-RequiredData"><h3><span class="sn">9.21.</span> <code>RequiredData</code></h3><p>What a flow's active rules read.</p><div class="tbl"><table><thead><tr><th>Field</th><th>Type</th><th></th><th>Description</th></tr></thead><tbody><tr><td><code>flowCode</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Flow code.</td></tr><tr><td><code>roots</code></td><td class="ty">string[]</td><td><span class=req>Required</span></td><td>Context keys the active rules read. With <code>skip-unused</code> on, only these lookups run.</td></tr><tr><td><code>fields</code></td><td class="ty">string[]</td><td><span class=req>Required</span></td><td>Exact field keys the active rules read.</td></tr><tr><td><code>knownRoots</code></td><td class="ty">string[]</td><td><span class=req>Required</span></td><td>Every key of the flow: its lookup and provided rows.</td></tr><tr><td><code>complete</code></td><td class="ty">boolean</td><td><span class=req>Required</span></td><td><code>false</code> when a rule could not be analysed; every lookup then runs.</td></tr></tbody></table></div></div>
 <div class="schema" id="s-ApprovalSubmission"><h3><span class="sn">9.22.</span> <code>ApprovalSubmission</code></h3><p>Body of every 202 response: the change was submitted to changeboard and nothing has changed yet.</p><div class="tbl"><table><thead><tr><th>Field</th><th>Type</th><th></th><th>Description</th></tr></thead><tbody><tr><td><code>setId</code></td><td class="ty">integer</td><td><span class=req>Required</span></td><td>Approval set id; the checker acts on it.</td></tr><tr><td><code>status</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Always <code>PENDING_APPROVAL</code>.</td></tr><tr><td><code>action</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td><code>CREATE</code>, <code>UPDATE</code> or <code>DELETE</code>.</td></tr><tr><td><code>target</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td><code>RULE</code> or <code>GROUP</code>.</td></tr><tr><td><code>targetId</code></td><td class="ty">integer</td><td><span class=opt>Optional</span></td><td>Id of the rule or group; <code>null</code> for a create.</td></tr><tr><td><code>message</code></td><td class="ty">string</td><td><span class=req>Required</span></td><td>Summary, ending with "submitted for approval."</td></tr></tbody></table></div></div>
@@ -4611,7 +4689,7 @@ BigDecimal fee   = (BigDecimal) out.get(<span class="s">"annualFee"</span>);
 </div>
 <footer class="foot"><div class="wrap foot-in gutter">
   <span>© 2026 Leads Corporation Limited · Developed by K M Farhat Snigdah</span>
-  <span>Rule Engine Library 4.5.3 · Developer Guide and Admin API Reference</span>
+  <span>Rule Engine Library 4.5.6 · Developer Guide and Admin API Reference</span>
 </div></footer><script>
 (function(){
   var views = { guide: document.getElementById('view-guide'), api: document.getElementById('view-api') };
